@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
-import { 
-    CheckOutlined, 
-    ClockCircleOutlined, 
-    CloseOutlined, 
-    RollbackOutlined 
+import {
+    CheckOutlined,
+    ClockCircleOutlined,
+    CloseOutlined,
+    RollbackOutlined
 } from "@ant-design/icons";
 import { useInvoiceStore } from "../../../store/invoice.store";
 import { useAuthStore } from "../../../store/authStore";
@@ -203,8 +203,8 @@ const WorkflowTab = () => {
         const name = (s.step_name || "").toLowerCase();
         if (type === "reworked" || name.includes("rework")) return false;
         return (type === "processed" || name.includes("process")) &&
-               !name.includes("hoa user") &&
-               !name.includes("hoa submit");
+            !name.includes("hoa user") &&
+            !name.includes("hoa submit");
     });
 
     const processedActor = initialProcessedStep?.user || activeInvoiceData?.uploaded_by || "System";
@@ -246,17 +246,43 @@ const WorkflowTab = () => {
     });
 
     // Valid HOA User submission steps (MUST NOT include rework steps like "Sent for Rework to HOA User")
+    // const isHoaSubmitStep = (s) => {
+    //     const type = (s.step_type || "").toLowerCase();
+    //     const name = (s.step_name || "").toLowerCase();
+    //     if (type === "reworked" || name.includes("rework")) return false;
+    //     if (type === "rejected" || name.includes("reject")) return false;
+    //     if (type === "hoa_approved" || name.includes("approv")) return false;
+    //     return name.includes("hoa user") || 
+    //            name.includes("hoa submit") || 
+    //            name.includes("submitted");
+    // };
+
     const isHoaSubmitStep = (s) => {
         const type = (s.step_type || "").toLowerCase();
         const name = (s.step_name || "").toLowerCase();
+        const comment = (s.comment || "").toLowerCase();
+
+        // Exclude final post-Sage closure events
+        if (
+            type === "request_closed" ||
+            type === "hoa_user_queue" ||
+            name.includes("request closed") ||
+            name.includes("hoa user queue") ||
+            comment.includes("request closed")
+        ) {
+            return false;
+        }
+
         if (type === "reworked" || name.includes("rework")) return false;
         if (type === "rejected" || name.includes("reject")) return false;
         if (type === "hoa_approved" || name.includes("approv")) return false;
-        return name.includes("hoa user") || 
-               name.includes("hoa submit") || 
-               name.includes("submitted");
-    };
 
+        return (
+            name.includes("hoa user") ||
+            name.includes("hoa submit") ||
+            name.includes("submitted")
+        );
+    };
     const hoaSubmitSteps = historySteps.filter(isHoaSubmitStep);
 
     // Helpers to guard actor identities
@@ -275,11 +301,11 @@ const WorkflowTab = () => {
     };
 
     // Identify primary HOA user name from history, audit logs, or invoice uploader
-    const rawDefaultHoaUser = 
-        hoaSubmitSteps.slice().reverse().find(s => s.user && !isApproverPlaceholder(s.user))?.user || 
+    const rawDefaultHoaUser =
+        hoaSubmitSteps.slice().reverse().find(s => s.user && !isApproverPlaceholder(s.user))?.user ||
         auditHoaSubmitLogs.slice().reverse().find(a => a.user && !isApproverPlaceholder(a.user))?.user ||
-        (initialProcessedStep?.user && !isApproverPlaceholder(initialProcessedStep.user) ? initialProcessedStep.user : null) || 
-        (activeInvoiceData?.uploaded_by && !isApproverPlaceholder(activeInvoiceData.uploaded_by) ? activeInvoiceData.uploaded_by : null) || 
+        (initialProcessedStep?.user && !isApproverPlaceholder(initialProcessedStep.user) ? initialProcessedStep.user : null) ||
+        (activeInvoiceData?.uploaded_by && !isApproverPlaceholder(activeInvoiceData.uploaded_by) ? activeInvoiceData.uploaded_by : null) ||
         "HOA User";
     const defaultHoaUser = getHoaUserDisplayName(rawDefaultHoaUser);
 
@@ -303,8 +329,8 @@ const WorkflowTab = () => {
         }).pop();
 
         const hoaActorRaw = (userSubmit?.user && !isApproverPlaceholder(userSubmit.user) ? userSubmit.user : null) ||
-                            (cycleAudit?.user && !isApproverPlaceholder(cycleAudit.user) ? cycleAudit.user : null) ||
-                            defaultHoaUser;
+            (cycleAudit?.user && !isApproverPlaceholder(cycleAudit.user) ? cycleAudit.user : null) ||
+            defaultHoaUser;
         const hoaActor = getHoaUserDisplayName(hoaActorRaw);
         const hoaTime = userSubmit?.timestamp || cycleAudit?.timestamp || (idx > 0 && hoaReworkSteps[idx - 1] ? hoaReworkSteps[idx - 1].timestamp : (initialProcessedStep?.timestamp || activeInvoiceData?.uploaded_at || activeInvoiceData?.processed_at));
 
@@ -348,9 +374,9 @@ const WorkflowTab = () => {
         return ["waiting_hoa_approval", "waiting_coding", "waiting_ap_approval", "waiting_approval", "approved", "sage_posted", "processed_payment", "paid", "paid_payment", "request_closed"].includes(s);
     });
 
-    const hasHoaUserSubmitted = 
-        Boolean(latestHoaSubmit) || 
-        Boolean(currentAuditHoa) || 
+    const hasHoaUserSubmitted =
+        Boolean(latestHoaSubmit) ||
+        Boolean(currentAuditHoa) ||
         Boolean(hoaApproveStep) ||
         hasPriorHoaStatus ||
         !["processed", "reworked", "deleted", "archived"].includes(currentStatus);
@@ -375,8 +401,8 @@ const WorkflowTab = () => {
     } else {
         // HOA User has submitted in this cycle (invoice is at waiting_hoa_approval, waiting_coding, approved, etc.)
         const hoaActorRaw = (latestHoaSubmit?.user && !isApproverPlaceholder(latestHoaSubmit.user) ? latestHoaSubmit.user : null) ||
-                            (currentAuditHoa?.user && !isApproverPlaceholder(currentAuditHoa.user) ? currentAuditHoa.user : null) ||
-                            defaultHoaUser;
+            (currentAuditHoa?.user && !isApproverPlaceholder(currentAuditHoa.user) ? currentAuditHoa.user : null) ||
+            defaultHoaUser;
         const hoaActor = getHoaUserDisplayName(hoaActorRaw);
         const hoaTime = latestHoaSubmit?.timestamp || currentAuditHoa?.timestamp || activeInvoiceData?.updated_at || activeInvoiceData?.uploaded_at;
 
@@ -457,28 +483,65 @@ const WorkflowTab = () => {
             return t >= hoaApproveTime;
         });
 
+        // const isApCodeStep = (s) => {
+        //     const type = (s.step_type || "").toLowerCase();
+        //     const name = (s.step_name || "").toLowerCase();
+        //     if (type === "reworked" || name.includes("rework")) return false;
+        //     if (type === "rejected" || name.includes("reject")) return false;
+        //     if (["approved", "posted", "sage_posted"].includes(type) || name.includes("approv")) return false;
+        //     return type === "coding" || 
+        //            type === "ap_coded" || 
+        //            name.includes("ap user coded") || 
+        //            name.includes("coding") || 
+        //            name.includes("ap submit") ||
+        //            (name.includes("ap user") && !name.includes("rework"));
+        // };
+
         const isApCodeStep = (s) => {
             const type = (s.step_type || "").toLowerCase();
             const name = (s.step_name || "").toLowerCase();
+
+            // Exclude post-Sage AP User activities
+            if (
+                type === "processed_payment" ||
+                type === "paid" ||
+                type === "paid_payment" ||
+                type === "ap_user_queue" ||
+                type === "ap_user_paid_queue" ||
+                name.includes("processed payment") ||
+                name.includes("paid payment") ||
+                name.includes("ap user queue") ||
+                name.includes("payment processed")
+            ) {
+                return false;
+            }
+
             if (type === "reworked" || name.includes("rework")) return false;
             if (type === "rejected" || name.includes("reject")) return false;
-            if (["approved", "posted", "sage_posted"].includes(type) || name.includes("approv")) return false;
-            return type === "coding" || 
-                   type === "ap_coded" || 
-                   name.includes("ap user coded") || 
-                   name.includes("coding") || 
-                   name.includes("ap submit") ||
-                   (name.includes("ap user") && !name.includes("rework"));
-        };
 
+            if (
+                ["approved", "posted", "sage_posted"].includes(type) ||
+                name.includes("approv")
+            ) {
+                return false;
+            }
+
+            return (
+                type === "coding" ||
+                type === "ap_coded" ||
+                name.includes("ap user coded") ||
+                name.includes("coding") ||
+                name.includes("ap submit")
+            );
+        };
         const apCodingSteps = historySteps.filter(isApCodeStep);
 
         const apApproveStep = [...historySteps].reverse().find(s => {
             const type = (s.step_type || "").toLowerCase();
             const name = (s.step_name || "").toLowerCase();
             return ["approved", "posted", "sage_posted"].includes(type) ||
-                   name.includes("ap approv") ||
-                   name.includes("posted");
+                name.includes("ap approv") ||
+                name.includes("posted");
         });
 
         const apRejectStep = [...historySteps].reverse().find(s => {
@@ -507,7 +570,7 @@ const WorkflowTab = () => {
         };
 
         // Identify primary AP user from actual coding steps or audit logs
-        const rawFoundCoder = 
+        const rawFoundCoder =
             apCodingSteps.slice().reverse().find(s => s.user && !isApproverPlaceholderForAp(s.user))?.user ||
             auditApSubmitLogs.slice().reverse().find(a => a.user && !isApproverPlaceholderForAp(a.user))?.user ||
             "AP User";
@@ -531,8 +594,8 @@ const WorkflowTab = () => {
             }).pop();
 
             const apUserRaw = (coderStep?.user && !isApproverPlaceholderForAp(coderStep.user) ? coderStep.user : null) ||
-                              (cycleAudit?.user && !isApproverPlaceholderForAp(cycleAudit.user) ? cycleAudit.user : null) ||
-                              defaultApUser;
+                (cycleAudit?.user && !isApproverPlaceholderForAp(cycleAudit.user) ? cycleAudit.user : null) ||
+                defaultApUser;
             const apActor = getApUserDisplayName(apUserRaw);
             const apTime = coderStep?.timestamp || cycleAudit?.timestamp || (idx > 0 && apReworkSteps[idx - 1] ? apReworkSteps[idx - 1].timestamp : (lastApStepTime !== 0 && lastApStepTime !== Infinity ? lastApStepTime : apRw.timestamp));
 
@@ -575,11 +638,11 @@ const WorkflowTab = () => {
             return ["waiting_ap_approval", "waiting_approval", "approved", "sage_posted", "processed_payment", "paid", "paid_payment", "request_closed"].includes(s);
         });
 
-        const hasApUserSubmitted = 
-            Boolean(latestApCode) || 
-            Boolean(latestApAudit) || 
+        const hasApUserSubmitted =
+            Boolean(latestApCode) ||
+            Boolean(latestApAudit) ||
             hasPriorApStatus ||
-            ["waiting_ap_approval", "waiting_approval", "approved", "sage_posted", "sage_post_failed", "processed_payment", "paid", "paid_payment", "request_closed"].includes(currentStatus) || 
+            ["waiting_ap_approval", "waiting_approval", "approved", "sage_posted", "sage_post_failed", "processed_payment", "paid", "paid_payment", "request_closed"].includes(currentStatus) ||
             (currentStatus === "rejected" && !!apRejectStep);
 
         if (!hasApUserSubmitted) {
@@ -601,8 +664,8 @@ const WorkflowTab = () => {
         } else {
             // AP User has coded and submitted to AP Approver (invoice is at waiting_ap_approval, waiting_approval, approved, etc.)
             const apUserRaw = (latestApCode?.user && !isApproverPlaceholderForAp(latestApCode.user) ? latestApCode.user : null) ||
-                              (latestApAudit?.user && !isApproverPlaceholderForAp(latestApAudit.user) ? latestApAudit.user : null) ||
-                              defaultApUser;
+                (latestApAudit?.user && !isApproverPlaceholderForAp(latestApAudit.user) ? latestApAudit.user : null) ||
+                defaultApUser;
             const apActor = getApUserDisplayName(apUserRaw);
             const apTime = latestApCode?.timestamp || latestApAudit?.timestamp || activeInvoiceData?.updated_at;
 
@@ -636,7 +699,7 @@ const WorkflowTab = () => {
                     const type = (s.step_type || "").toLowerCase();
                     const name = (s.step_name || "").toLowerCase();
                     return ["post_failed", "sage_post_failed"].includes(type) ||
-                           name.includes("post failed") || name.includes("sage post failed") || name.includes("repost failed");
+                        name.includes("post failed") || name.includes("sage post failed") || name.includes("repost failed");
                 });
 
                 const failureAudit = [...auditLogsList].reverse().find(a => {
@@ -661,7 +724,7 @@ const WorkflowTab = () => {
                     try {
                         const d = typeof failureAudit.details === "string" ? JSON.parse(failureAudit.details) : failureAudit.details;
                         failureReason = d.Reason || d.reason || d.failure_reason || d.error || d.message;
-                    } catch (e) {}
+                    } catch (e) { }
                 }
                 if (!failureReason && failureAudit?.comment) {
                     failureReason = failureAudit.comment;
@@ -673,18 +736,18 @@ const WorkflowTab = () => {
                     try {
                         const v = typeof activeInvoiceData.validation_results === "string" ? JSON.parse(activeInvoiceData.validation_results) : activeInvoiceData.validation_results;
                         failureReason = v?.error || v?.message;
-                    } catch (e) {}
+                    } catch (e) { }
                 }
 
                 const apApproverName = getUserDisplayName(
                     apApproveStep?.user || failureStep?.user || failureAudit?.user || "AP Approver"
                 );
 
-                const repostLabel = repostCount > 0 
-                    ? `Reposted ${repostCount} time${repostCount > 1 ? 's' : ''}` 
+                const repostLabel = repostCount > 0
+                    ? `Reposted ${repostCount} time${repostCount > 1 ? 's' : ''}`
                     : null;
 
-                const subtitle = repostLabel 
+                const subtitle = repostLabel
                     ? `${apApproverName} (Sage Post Failed - ${repostLabel} - Waiting for repost)`
                     : `${apApproverName} (Sage Post Failed - Waiting for repost)`;
 
@@ -844,15 +907,15 @@ const WorkflowTab = () => {
     const deletedStep = useMemo(() => {
         if (!isDeleted) return null;
 
-        const deletedStepFromHistory = historySteps.slice().reverse().find(s => 
-            (s.step_type || "").toLowerCase() === "deleted" || 
+        const deletedStepFromHistory = historySteps.slice().reverse().find(s =>
+            (s.step_type || "").toLowerCase() === "deleted" ||
             (s.step_name || "").toLowerCase() === "deleted"
         );
-        const auditDeleteLog = auditLogsList.slice().reverse().find(a => 
+        const auditDeleteLog = auditLogsList.slice().reverse().find(a =>
             (a.action || "").toLowerCase().includes("delete")
         );
 
-        let rawDeletedActor = 
+        let rawDeletedActor =
             deletedStepFromHistory?.user ||
             activeInvoiceData?.deleted_by ||
             auditDeleteLog?.user ||
@@ -862,7 +925,7 @@ const WorkflowTab = () => {
 
         const deletedActor = getUserDisplayName(rawDeletedActor);
 
-        let rawDeletedTime = 
+        let rawDeletedTime =
             deletedStepFromHistory?.timestamp ||
             activeInvoiceData?.deleted_at ||
             auditDeleteLog?.timestamp;
@@ -872,7 +935,7 @@ const WorkflowTab = () => {
             try {
                 const d = typeof auditDeleteLog.details === "string" ? JSON.parse(auditDeleteLog.details) : auditDeleteLog.details;
                 comment = d.comment;
-            } catch (e) {}
+            } catch (e) { }
         }
 
         return {
