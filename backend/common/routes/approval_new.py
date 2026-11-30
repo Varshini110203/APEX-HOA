@@ -185,16 +185,16 @@ def _get_finance_users(db: Session, entity: str) -> List[str]:
         users = (
             db.query(User)
             .filter(
-                User.department != None,
-                func.lower(User.department).like("%finance%"),
-                ~func.lower(User.department).like("%non-finance%"),
-                User.role.ilike("%approver%"),
+                or_(
+                    and_(User.department != None, func.lower(User.department).like("%finance%")),
+                    User.role.ilike("%approver%")
+                ),
                 User.status == "active"
             )
             .all()
         )
 
-        return [u.email.lower() for u in users]
+        return [u.email.lower() for u in users if u.email]
 
     except Exception as exc:
         logger.warning("Could not fetch users: %s", exc)
@@ -1213,7 +1213,10 @@ def _get_rework_error(db: Session, current_level: int, assigned: List[Dict]) -> 
             # Use a case-insensitive check for "finance"
             fin_user = db.query(User).filter(
                 User.email.in_(prev_emails),
-                func.lower(User.department) == "finance"
+                or_(
+                    func.lower(User.department) == "finance",
+                    User.role.ilike("%approver%")
+                )
             ).first()
             if fin_user:
                 is_prev_finance = True
@@ -1446,7 +1449,7 @@ async def get_ui_status_from_frontend(
                 user_in_level = False
             else:
                 user_in_level = (
-                    (is_finance_level and is_finance)
+                    (is_finance_level and (is_finance or is_ap_approver or is_hoa_approver))
                     or (email in emails_at_level)
                     or delegated_authority
                 )
@@ -1855,7 +1858,7 @@ async def approve_invoice(
 
 
         user_eligible = (
-            (is_finance_level and email in [f.lower() for f in finance_users])
+            (is_finance_level and (email in [f.lower() for f in finance_users] or is_ap_approver or is_hoa_approver))
             or (not is_finance_level and email in emails_at_level)
             or delegated_authority
         )

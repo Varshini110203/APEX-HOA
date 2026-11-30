@@ -1138,15 +1138,18 @@ async def get_invoices(
     is_admin = "admin" in user_roles
     is_coder = any(r in ["hoa user", "ap user", "ar user", "hoa_user", "ap_user", "ar_user", "coder"] for r in user_roles) or any("user" in r for r in user_roles)
     is_scanner = "scanner" in user_roles
+    is_approver = any("approver" in r for r in user_roles)
 
-    if is_finance_user or is_admin or is_coder or is_scanner:
-        show_all = True  # Finance, Admin, Coders, and Scanners see all records
+    if is_finance_user or is_admin or is_coder or is_scanner or is_approver:
+        show_all = True  # Finance, Admin, Coders, Scanners, and Approvers see all records
 
     if not show_all:
         repo_filters["uploaded_by"] = current_user.username
 
     expressions = []
     extra_filters = {}
+    is_approvals_view = False
+    is_coding_view = False
 
     # Get active delegations for the current user
     curr_time = get_ist_now()
@@ -1213,7 +1216,7 @@ async def get_invoices(
 
                 # Apply special coding_view logic if requested
                 if extra_filters.get("coding_view"):
-
+                    is_coding_view = True
                     expressions.append(
                         or_(
                             Invoice.status == InvoiceStatusEnum.WAITING_CODING,
@@ -1224,6 +1227,7 @@ async def get_invoices(
 
                 # Apply special approvals_view logic
                 if extra_filters.get("approvals_view"):
+                    is_approvals_view = True
                     # 1. Base eligibility: Current level match
                     # User is assigned to current level OR current level is a Finance level
                     
@@ -1266,10 +1270,9 @@ async def get_invoices(
                             or_(
                                 # 1. Specifically assigned (always allowed, includes delegates)
                                 InvoiceAssignedApprover.approver_email.in_(target_emails),
-                                # 2. Finance pool (only allowed if not a future threshold approver)
+                                # 2. Finance pool (only allowed if not a future threshold approver, regardless of user department)
                                 and_(
                                     InvoiceAssignedApprover.is_finance == True, 
-                                    is_finance_user == True,
                                     ~is_future_threshold_approver_subquery
                                 )
                             )
@@ -1501,12 +1504,12 @@ async def get_invoices(
         except Exception as e:
             print(f"Error parsing filters: {e}")
     
-    # 3. Base Visibility Restriction for Non-Finance Approvers
+    # 3. Base Visibility Restriction for Users
     # (Applied if not already handled by approvals_view or coding_view)
-    # We exempt Admins, Coders, and Scanners from this 'assigned-only' restriction.
-    is_restricted_approver = not is_finance_user and not is_admin and not is_coder and not is_scanner
+    # Approvers see all invoices regardless of department (finance or non-finance)
+    is_restricted_approver = not is_finance_user and not is_admin and not is_coder and not is_scanner and not is_approver
     
-    if is_restricted_approver and not extra_filters.get("approvals_view") and not extra_filters.get("coding_view"):
+    if is_restricted_approver and not is_approvals_view and not is_coding_view:
         assigned_at_any_level_subquery = exists().where(
             and_(
                 InvoiceAssignedApprover.invoice_id == Invoice.id,
@@ -1707,7 +1710,6 @@ async def get_invoice_filter_options(
                                 InvoiceAssignedApprover.approver_email.in_(target_emails),
                                 and_(
                                     InvoiceAssignedApprover.is_finance == True, 
-                                    is_finance_user == True,
                                     ~is_future_threshold_approver_fo_subquery
                                 )
                             )
@@ -2109,34 +2111,7 @@ async def list_deleted_invoices(
     else:
         query = query.order_by(DeletedInvoice.deleted_at.desc())
 
-    # Extra role filtering for non-finance approvers in archived invoices
-    user_roles = [r.strip().lower() for r in current_user.role.split(",")]
-    user_dept = (current_user.department or "").lower()
-    
-    is_approver = "approver" in user_roles
-    is_admin = "admin" in user_roles
-    is_finance = "finance" in user_dept and "non-finance" not in user_dept
-
-    if is_approver and not is_admin and not is_finance:
-        from common.models.db_models import Delegation
-        curr_time = get_ist_now()
-        active_delegations = db.query(Delegation.delegator_email).filter(
-            Delegation.substitute_email.ilike(current_user.email),
-            Delegation.entity == entity,
-            Delegation.start_date <= curr_time,
-            Delegation.end_date >= curr_time
-        ).all()
-        target_emails = [current_user.email.lower()] + [d[0].lower() for d in active_delegations]
-        
-        from sqlalchemy import or_
-        # DeletedInvoice has assigned_approvers_json (JSON string snapshot)
-        # We use ILIKE to search for any target email within the JSON string
-        email_filters = [DeletedInvoice.assigned_approvers_json.ilike(f"%{email}%") for email in target_emails]
-        if email_filters:
-            query = query.filter(or_(*email_filters))
-        else:
-            # If no target emails (shouldn't happen), return nothing for safety
-            query = query.filter(DeletedInvoice.id == -1)
+    # Approvers see all deleted invoices regardless of department (finance or non-finance)
 
     total = query.count()
     if limit == -1:
@@ -3875,14 +3850,14 @@ async def update_invoice(
              # Clear existing assigned approvers
              invoice_assigned_approver_repo.delete_all(db, filters={"invoice_id": invoice_id})
              
-             # Fetch all finance-department users once (used for finance-level expansion)
+             # Fetch all finance-department or approver users once (used for finance-level expansion)
              finance_users = (
                  db.query(User)
                  .filter(
-                     User.department != None,
-                     User.department.ilike("%finance%"),
-                     ~User.department.ilike("%non-finance%"),
-                     User.role.ilike("%approver%"),
+                     or_(
+                         and_(User.department != None, User.department.ilike("%finance%")),
+                         User.role.ilike("%approver%")
+                     ),
                      User.status == "active"
                  )
                  .all()

@@ -86,14 +86,14 @@ async def send_to_approval(
     # Clear existing assigned approvers
     invoice_assigned_approver_repo.delete_all(db, filters={"invoice_id": invoice_id})
     
-    # Fetch all finance-department users once (used for finance-level expansion)
+    # Fetch all finance-department or approver users once (used for finance-level expansion)
     finance_users = (
         db.query(User)
         .filter(
-            User.department != None,
-            User.department.ilike("%finance%"),
-            ~User.department.ilike("%non-finance%"),
-            User.role.ilike("%approver%"),
+            or_(
+                and_(User.department != None, User.department.ilike("%finance%")),
+                User.role.ilike("%approver%")
+            ),
             User.status == "active"
         )
         .all()

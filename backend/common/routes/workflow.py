@@ -719,14 +719,14 @@ async def save_custom_invoice_workflow(
         is_finance = lvl.get("is_finance", False)
         
         if is_finance:
-            # Fetch active finance department users
+            # Fetch active finance department or approver users
             finance_users = (
                 db.query(User)
                 .filter(
-                    User.department != None,
-                    User.department.ilike("%finance%"),
-                    ~User.department.ilike("%non-finance%"),
-                    User.role.ilike("%approver%"),
+                    or_(
+                        and_(User.department != None, User.department.ilike("%finance%")),
+                        User.role.ilike("%approver%")
+                    ),
                     User.status == "active"
                 )
                 .all()
