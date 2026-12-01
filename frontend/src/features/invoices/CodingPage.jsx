@@ -23,7 +23,15 @@ const ACCESSOR_TO_DB_FIELD = {
     uploaded_at: "uploaded_at"
 };
 
-const CodingPage = () => {
+const CodingPage = ({
+    embedded = false,
+    onView,
+    externalSearch = "",
+    onDataChange,
+    onParamsChange,
+    onColumnsChange,
+    refreshKey = 0,
+}) => {
     const navigate = useNavigate();
     const [invoices, setInvoices] = useState([]);
     const [total, setTotal] = useState(0);
@@ -81,6 +89,7 @@ const CodingPage = () => {
             const response = await getInvoices({
                 skip,
                 limit: itemsPerPage,
+                search: externalSearch || undefined,
                 sort_by: ACCESSOR_TO_DB_FIELD[sortColumn] || sortColumn,
                 sort_dir: sortDirection,
                 filters: backendFilters,
@@ -89,8 +98,10 @@ const CodingPage = () => {
 
             if (requestId !== requestIdRef.current) return;
 
-            setInvoices(response.data || []);
+            const rows = response.data || [];
+            setInvoices(rows);
             setTotal(response.total || 0);
+            if (onDataChange) onDataChange(rows);
         } catch (error) {
             if (error?.name === 'CanceledError' || error?.code === 'ERR_CANCELED' || controller.signal.aborted) {
                 return;
@@ -102,16 +113,35 @@ const CodingPage = () => {
                 setLoading(false);
             }
         }
-    }, [currentPage, itemsPerPage, sortColumn, sortDirection, backendFilters, entity]);
+    }, [currentPage, itemsPerPage, sortColumn, sortDirection, backendFilters, entity, externalSearch, onDataChange]);
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [externalSearch]);
 
     useEffect(() => {
         fetchInvoices();
         return () => abortRef.current?.abort();
-    }, [fetchInvoices]);
+    }, [fetchInvoices, refreshKey]);
+
+    useEffect(() => {
+        if (onParamsChange) {
+            onParamsChange({
+                search: externalSearch || undefined,
+                sort_by: ACCESSOR_TO_DB_FIELD[sortColumn] || sortColumn,
+                sort_dir: sortDirection,
+                filters: backendFilters,
+            });
+        }
+    }, [externalSearch, sortColumn, sortDirection, backendFilters, onParamsChange]);
 
     const handleView = useCallback((invoice) => {
+        if (onView) {
+            onView(invoice);
+            return;
+        }
         navigate('/invoices', { state: { viewInvoice: invoice, from: '/coding' } });
-    }, [navigate]);
+    }, [navigate, onView]);
 
     const columns = useMemo(() => [
         {
@@ -302,6 +332,12 @@ const CodingPage = () => {
         });
     }, [columns, backendFilters]);
 
+    useEffect(() => {
+        if (onColumnsChange) {
+            onColumnsChange(columnDefs);
+        }
+    }, [columnDefs, onColumnsChange]);
+
     const handlePageChange = (page) => {
         setCurrentPage(page);
     };
@@ -321,6 +357,7 @@ const CodingPage = () => {
         const response = await getInvoices({
             skip: 0,
             limit: -1,
+            search: externalSearch || undefined,
             sort_by: ACCESSOR_TO_DB_FIELD[sortColumn] || sortColumn,
             sort_dir: sortDirection,
             filters: backendFilters
@@ -328,18 +365,50 @@ const CodingPage = () => {
         return response.data || [];
     };
 
+    const tableContent = (
+        <div className={embedded ? "bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4" : "bg-white rounded-lg shadow-sm border border-gray-200 p-4"}>
+            <DataTable
+                columns={columnDefs}
+                data={invoices}
+                loading={loading}
+                totalItems={total}
+                currentPage={currentPage}
+                itemsPerPage={itemsPerPage}
+                onPageChange={handlePageChange}
+                onItemsPerPageChange={handleItemsPerPageChange}
+                sortColumn={sortColumn}
+                sortDirection={sortDirection}
+                onSort={handleSort}
+                maxHeight="calc(100vh - 320px)"
+                stickyHeader={true}
+                enableColumnFilters={true}
+                columnFilters={columnFilters}
+                onColumnFiltersChange={(filters) => {
+                    setColumnFilters(filters);
+                    setCurrentPage(1);
+                }}
+                transparent={true}
+            />
+        </div>
+    );
+
+    if (embedded) {
+        return (
+            <div style={{ padding: "0 16px 24px" }}>
+                {tableContent}
+            </div>
+        );
+    }
+
     return (
         <div className="p-6 pb-12 bg-[#f8fafc] pt-[5px]">
             <div className="flex justify-between items-center mb-4">
                 <div className="flex items-center gap-4">
                     <h2 className="text-xl font-extrabold"></h2>
-                    {/* <div className="bg-gray-200 text-gray-700 px-3 py-1 rounded-full text-sm font-medium">
-                        {total}
-                    </div> */}
                 </div>
                 <div className="flex items-center gap-3">
                     <div className="w-[120px]">
-                        <RefreshButton 
+                        <RefreshButton
                             onClick={fetchInvoices}
                             loading={loading}
                             className="!h-[40px] w-full"
@@ -356,30 +425,7 @@ const CodingPage = () => {
                 </div>
             </div>
 
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <DataTable
-                    columns={columnDefs}
-                    data={invoices}
-                    loading={loading}
-                    totalItems={total}
-                    currentPage={currentPage}
-                    itemsPerPage={itemsPerPage}
-                    onPageChange={handlePageChange}
-                    onItemsPerPageChange={handleItemsPerPageChange}
-                    sortColumn={sortColumn}
-                    sortDirection={sortDirection}
-                    onSort={handleSort}
-                    maxHeight="calc(100vh - 320px)"
-                    stickyHeader={true}
-                    enableColumnFilters={true}
-                    columnFilters={columnFilters}
-                    onColumnFiltersChange={(filters) => {
-                        setColumnFilters(filters);
-                        setCurrentPage(1);
-                    }}
-                    transparent={true}
-                />
-            </div>
+            {tableContent}
         </div>
     );
 };

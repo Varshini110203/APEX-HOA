@@ -534,10 +534,10 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
             setEditingEnabled(false);
             setIsEditingEnabled?.(false);
 
-            // If it was a recall, navigate back to the coding queue
+            // If it was a recall, navigate back to the coding queue under invoices
             if (action === "recall") {
                 setInvoiceSection(1);
-                navigate("/coding");
+                navigate("/invoices");
                 return;
             }
 

@@ -96,7 +96,7 @@ const Header = () => {
         if (role === 'admin' || role === 'ar user' || role === 'ar_user' || role === 'ar') {
             targetRoute = '/dashboard';
         } else if (role.includes('ap user') || role === 'coder' || (role.includes('ap') && !role.includes('approver'))) {
-            targetRoute = '/coding';
+            targetRoute = '/invoices';
         } else if (role.includes('approver')) {
             targetRoute = '/approvals';
         } else if (role.includes('user')) {
@@ -178,9 +178,9 @@ const Header = () => {
                     return true;
                 }
 
-                // Show Coding tab for AP user / coder
-                if (nav.label === 'Coding') {
-                    return currentRole.includes('ap user') || currentRole === 'coder' || (currentRole.includes('ap') && !currentRole.includes('approver'));
+                // Coding is now under Invoices, so do not show a separate Coding tab in header
+                if (nav.label === 'Coding' || nav.path === '/coding') {
+                    return false;
                 }
 
                 // Do not display Approvals tab for admin

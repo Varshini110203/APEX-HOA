@@ -76,7 +76,7 @@ export default function SSOCallback() {
                     if (roleForRouting === 'ar user' || roleForRouting === 'ar_user' || roleForRouting === 'ar') {
                         targetRoute = '/dashboard';
                     } else if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
-                        targetRoute = '/coding';
+                        targetRoute = '/invoices';
                     } else if (roleForRouting === 'scanner') {
                         targetRoute = '/invoices';
                     } else if (roleForRouting.includes('approver')) {

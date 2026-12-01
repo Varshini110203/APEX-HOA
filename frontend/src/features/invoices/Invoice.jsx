@@ -18,6 +18,7 @@ import { Modal, Popconfirm } from "antd";
 import toast from "../../utils/toast";
 import API from "../../api/api";
 import ViewInvoicePage from "./ViewInvoicePage";
+import CodingPage from "./CodingPage";
 import { useVendorDetailSync } from "../hooks/useInvoiceDetailSync";
 import ExportButton from "../../shared/components/ExportButton";
 import { useAuthStore } from "../../store/authStore";
@@ -51,12 +52,18 @@ const Invoice = () => {
     const user = useAuthStore((state) => state.user);
     const activeRole = useAuthStore((state) => state.activeRole);
     const currentRole = (activeRole || user?.role || '').toLowerCase();
-    const isHoaUser = currentRole.split(',').map(r => r.trim()).some(r => r === 'hoa user' || r === 'hoa_user' || r === 'hoa');
+    const roleList = currentRole.split(',').map(r => r.trim());
+    const isHoaUser = roleList.some(r => r === 'hoa user' || r === 'hoa_user' || r === 'hoa');
+    const isApUser = !isHoaUser && roleList.some(r => r === 'ap user' || r === 'ap_user' || r === 'coder' || (r.includes('ap') && !r.includes('approver')));
     const userRole = currentRole;
 
     const [localSearch, setLocalSearch] = useState(searchQuery);
     const [columnFilters, setColumnFilters] = useState({});
-    const [pageTab, setPageTab] = useState(() => (isHoaUser ? "paid_payment" : "in_progress")); // in_progress | posted_stage | processed_payment | paid_payment
+    const [pageTab, setPageTab] = useState(() => (isHoaUser ? "paid_payment" : isApUser ? "coding" : "in_progress")); // in_progress | coding | posted_stage | processed_payment | paid_payment
+    const [codingRecords, setCodingRecords] = useState([]);
+    const [codingParams, setCodingParams] = useState(null);
+    const [codingColumns, setCodingColumns] = useState([]);
+    const [codingRefreshKey, setCodingRefreshKey] = useState(0);
     const [openingInvoiceId, setOpeningInvoiceId] = useState(null);
     const [selectedInvoiceIds, setSelectedInvoiceIds] = useState([]);
     const [bulkActionLoading, setBulkActionLoading] = useState(false);
@@ -70,8 +77,12 @@ const Invoice = () => {
     useEffect(() => {
         if (isHoaUser && pageTab !== "paid_payment") {
             setPageTab("paid_payment");
+        } else if (isApUser && !["coding", "posted_stage", "processed_payment"].includes(pageTab)) {
+            setPageTab("coding");
+        } else if (!isHoaUser && !isApUser && pageTab === "coding") {
+            setPageTab("in_progress");
         }
-    }, [isHoaUser, pageTab]);
+    }, [isHoaUser, isApUser, pageTab]);
 
     const backendFilters = useMemo(() => {
         const filters = {};
@@ -103,7 +114,8 @@ const Invoice = () => {
         filters: backendFilters,
         sort_by: sortColumn,
         sort_dir: sortDirection,
-        tab: pageTab === "in_progress" ? undefined : pageTab
+        tab: pageTab === "in_progress" ? undefined : pageTab,
+        enabled: pageTab !== "coding",
     });
 
     useEffect(() => {
@@ -395,6 +407,21 @@ const Invoice = () => {
     };
 
     const handleFetchAllForExport = async () => {
+        if (pageTab === "coding") {
+            const params = codingParams || {
+                search: searchQuery || undefined,
+                sort_by: "uploaded_at",
+                sort_dir: "desc",
+                filters: { coding_view: true }
+            };
+            const response = await getInvoices({
+                ...params,
+                skip: 0,
+                limit: -1,
+            });
+            return response.data || [];
+        }
+
         const response = await getInvoices({
             skip: 0,
             limit: -1,
@@ -407,6 +434,21 @@ const Invoice = () => {
         return response.data || [];
     };
 
+    const visibleTabs = isHoaUser
+        ? [{ key: "paid_payment", label: "Paid Payment Invoices" }]
+        : isApUser
+            ? [
+                { key: "coding", label: "Coding" },
+                { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
+                { key: "processed_payment", label: "Processed Payment Invoices" },
+            ]
+            : [
+                { key: "in_progress", label: "In Progress Invoices" },
+                { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
+                { key: "processed_payment", label: "Processed Payment Invoices" },
+                { key: "paid_payment", label: "Paid Payment Invoices" },
+            ];
+
     return (
         <div className="h-full flex flex-col overflow-hidden">
             {modalContextHolder}
@@ -414,15 +456,7 @@ const Invoice = () => {
                 <>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 16px", background: "#F7F7F7", borderBottom: "1px solid #E5E7EB", flexWrap: "wrap", gap: "12px" }}>
                         <div style={{ display: "flex", border: "1px solid #D9D9D9", borderRadius: "4px", overflow: "hidden", background: "#FFFFFF", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
-                            {(isHoaUser
-                                ? [{ key: "paid_payment", label: "Paid Payment Invoices" }]
-                                : [
-                                    { key: "in_progress", label: "In Progress Invoices" },
-                                    { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
-                                    { key: "processed_payment", label: "Processed Payment Invoices" },
-                                    { key: "paid_payment", label: "Paid Payment Invoices" },
-                                ]
-                            ).map(({ key, label }, index, arr) => {
+                            {visibleTabs.map(({ key, label }, index, arr) => {
                                 const isActive = pageTab === key;
                                 return (
                                     <button
@@ -460,21 +494,29 @@ const Invoice = () => {
                                 onClear={() => setLocalSearch("")}
                                 width="220px"
                             />
-                            <div style={{ width: 180, flexShrink: 0 }}>
-                                <Dropdown options={VIEW_OPTIONS} placeholder="Select View" value={view} onChange={(val) => setView(val)} />
-                            </div>
+                            {pageTab !== "coding" && (
+                                <div style={{ width: 180, flexShrink: 0 }}>
+                                    <Dropdown options={VIEW_OPTIONS} placeholder="Select View" value={view} onChange={(val) => setView(val)} />
+                                </div>
+                            )}
                             <div style={{ flexShrink: 0 }}>
                                 <ExportButton
-                                    data={invoices}
+                                    data={pageTab === "coding" ? codingRecords : invoices}
                                     fetchData={handleFetchAllForExport}
-                                    columns={exportColumnDefs}
-                                    fileName={`${pageTab.toUpperCase()}_Invoices.xlsx`}
+                                    columns={pageTab === "coding" ? codingColumns : exportColumnDefs}
+                                    fileName={pageTab === "coding" ? "CodingQueue.xlsx" : `${pageTab.toUpperCase()}_Invoices.xlsx`}
                                     className="!w-auto !h-10 px-4"
                                 />
                             </div>
                             <div style={{ flexShrink: 0 }}>
                                 <RefreshButton
-                                    onClick={() => refetch()}
+                                    onClick={() => {
+                                        if (pageTab === "coding") {
+                                            setCodingRefreshKey((k) => k + 1);
+                                        } else {
+                                            refetch();
+                                        }
+                                    }}
                                     loading={isLoading}
                                     className="!w-auto !h-10 px-4"
                                 />
@@ -600,34 +642,46 @@ const Invoice = () => {
                     )}
 
                     <div className="flex-1 min-h-0 overflow-auto">
-                        <div style={{ padding: "0 16px 24px" }}>
-                            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4">
-                                {isLoading ? <Skeleton height={400} borderRadius={16} /> : (
-                                    <DataTable
-                                        columns={columnDefs}
-                                        data={invoices ?? []}
-                                        loading={isLoading}
-                                        totalItems={total}
-                                        currentPage={(skip / limit) + 1}
-                                        itemsPerPage={limit}
-                                        onPageChange={(page) => setSkip((page - 1) * limit)}
-                                        onItemsPerPageChange={(newLimit) => { setLimit(newLimit); setSkip(0); }}
-                                        sortColumn={sortColumn}
-                                        sortDirection={sortDirection}
-                                        onSort={(col, dir) => setSort(col, dir)}
-                                        maxHeight="calc(100vh - 320px)"
-                                        stickyHeader={true}
-                                        enableColumnFilters={true}
-                                        columnFilters={columnFilters}
-                                        onColumnFiltersChange={setColumnFilters}
-                                        selectable={(pageTab === 'in_progress' || pageTab === 'posted_stage') && (["scanner", "coder"].includes(userRole) || userRole?.includes('user'))}
-                                        selectedRows={selectedInvoiceIds}
-                                        onSelectionChange={setSelectedInvoiceIds}
-                                        transparent={true}
-                                    />
-                                )}
+                        {pageTab === "coding" ? (
+                            <CodingPage
+                                embedded={true}
+                                externalSearch={searchQuery}
+                                onView={handleView}
+                                onDataChange={setCodingRecords}
+                                onParamsChange={setCodingParams}
+                                onColumnsChange={setCodingColumns}
+                                refreshKey={codingRefreshKey}
+                            />
+                        ) : (
+                            <div style={{ padding: "0 16px 24px" }}>
+                                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4">
+                                    {isLoading ? <Skeleton height={400} borderRadius={16} /> : (
+                                        <DataTable
+                                            columns={columnDefs}
+                                            data={invoices ?? []}
+                                            loading={isLoading}
+                                            totalItems={total}
+                                            currentPage={(skip / limit) + 1}
+                                            itemsPerPage={limit}
+                                            onPageChange={(page) => setSkip((page - 1) * limit)}
+                                            onItemsPerPageChange={(newLimit) => { setLimit(newLimit); setSkip(0); }}
+                                            sortColumn={sortColumn}
+                                            sortDirection={sortDirection}
+                                            onSort={(col, dir) => setSort(col, dir)}
+                                            maxHeight="calc(100vh - 320px)"
+                                            stickyHeader={true}
+                                            enableColumnFilters={true}
+                                            columnFilters={columnFilters}
+                                            onColumnFiltersChange={setColumnFilters}
+                                            selectable={(pageTab === 'in_progress' || pageTab === 'posted_stage') && (["scanner", "coder"].includes(userRole) || userRole?.includes('user'))}
+                                            selectedRows={selectedInvoiceIds}
+                                            onSelectionChange={setSelectedInvoiceIds}
+                                            transparent={true}
+                                        />
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
 
                     {(invoiceSection === 1 || isModalOpen) && pageTab === "paid_payment" && (

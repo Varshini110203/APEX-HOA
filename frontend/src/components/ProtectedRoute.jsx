@@ -52,6 +52,17 @@ const ProtectedRoute = () => {
             currentPath === '/invoices' &&
             (Boolean(location.state?.viewInvoice) || (invoiceSection === 2 && Boolean(navigationOrigin)));
 
+        const isApUser =
+            !isHoaUser &&
+            !isArUser &&
+            (userActiveRole.includes('ap user') ||
+                userActiveRole === 'coder' ||
+                (userActiveRole.includes('ap') && !userActiveRole.includes('approver')));
+
+        // Coding is under Invoices now; redirect /coding to /invoices
+        if (currentPath === '/coding' || currentPath.startsWith('/coding/')) {
+            return <Navigate to="/invoices" replace />;
+        }
         // AR User can only access Dashboard (and viewing an invoice opened from Dashboard)
         if (isArUser) {
             if (currentPath !== '/dashboard' && !isViewingInvoice) {
@@ -115,8 +126,8 @@ const ProtectedRoute = () => {
                     if (userActiveRole.includes('approver') && userDept === 'non-finance') {
                         return <Navigate to="/invoices" replace />;
                     }
-                    if (userActiveRole.includes('ap user') || userActiveRole === 'coder' || (userActiveRole.includes('ap') && !userActiveRole.includes('approver'))) {
-                        return <Navigate to="/coding" replace />;
+                    if (isApUser) {
+                        return <Navigate to="/invoices" replace />;
                     }
                     return <Navigate to="/dashboard" replace />;
                 }
