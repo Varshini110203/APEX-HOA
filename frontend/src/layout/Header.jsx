@@ -92,8 +92,8 @@ const Header = () => {
         setIsDropdownOpen(false);
 
         let targetRoute = '/dashboard';
-        const role = targetRole.toLowerCase();
-        if (role === 'admin') {
+        const role = targetRole.toLowerCase().trim();
+        if (role === 'admin' || role === 'ar user' || role === 'ar_user' || role === 'ar') {
             targetRoute = '/dashboard';
         } else if (role.includes('ap user') || role === 'coder' || (role.includes('ap') && !role.includes('approver'))) {
             targetRoute = '/coding';
@@ -133,6 +133,12 @@ const Header = () => {
 
         const filtered = navItems
             .filter(nav => {
+                // AR User only sees Dashboard tab
+                const trimmedRole = currentRole.trim();
+                if (trimmedRole === 'ar user' || trimmedRole === 'ar_user' || trimmedRole === 'ar') {
+                    return nav.label === 'Dashboard' || nav.path === '/dashboard';
+                }
+
                 // Check if role has access
                 const roles = nav.roles || [];
                 const roleAccess = roles.some(r => r.toLowerCase() === 'all' || r.toLowerCase() === currentRole);

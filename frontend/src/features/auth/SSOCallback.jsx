@@ -72,8 +72,10 @@ export default function SSOCallback() {
 
                     let targetRoute = '/dashboard';
                     const activeRole = sessionStorage.getItem('active_role') || (userObj.role ? userObj.role.split(',')[0].trim() : '');
-                    const roleForRouting = activeRole.toLowerCase();
-                    if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
+                    const roleForRouting = activeRole.toLowerCase().trim();
+                    if (roleForRouting === 'ar user' || roleForRouting === 'ar_user' || roleForRouting === 'ar') {
+                        targetRoute = '/dashboard';
+                    } else if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
                         targetRoute = '/coding';
                     } else if (roleForRouting === 'scanner') {
                         targetRoute = '/invoices';

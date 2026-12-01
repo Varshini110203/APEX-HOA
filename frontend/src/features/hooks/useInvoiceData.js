@@ -4,13 +4,14 @@ import { getInvoices } from "../../api/invoiceApi";
 import { useCommonStore } from "../../store/common.store";
 import { useAuthStore } from "../../store/authStore";
 
-export const useInvoiceData = ({ skip = 0, limit = 10, search = "", filters = {}, sort_by = "uploaded_at", sort_dir = "desc", tab = undefined } = {}) => {
+export const useInvoiceData = ({ skip = 0, limit = 10, search = "", filters = {}, sort_by = "uploaded_at", sort_dir = "desc", tab = undefined, enabled = true } = {}) => {
     const entity = useCommonStore((state) => state.entity);
     const { user, activeRole } = useAuthStore();
     const filtersKey = useMemo(() => JSON.stringify(filters || {}), [filters]);
 
     const { data, isLoading, isError, refetch } = useQuery({
         queryKey: ["invoices", skip, limit, search, filtersKey, sort_by, sort_dir, tab, entity, user?.email, activeRole],
+        enabled,
         queryFn: async ({ signal }) => {
             const start = performance.now();
 

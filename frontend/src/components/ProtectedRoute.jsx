@@ -34,8 +34,16 @@ const ProtectedRoute = () => {
     // Skip protection for main entry points or if navigation hasn't loaded yet
     if (navigation.length > 0 && currentPath !== '/select-entity') {
         // Use activeRole if available, otherwise fallback to first role from user.role string
-        const userActiveRole = activeRole ? activeRole.toLowerCase() : (user?.role?.split(',')[0]?.trim()?.toLowerCase() || '');
+        const userActiveRole = activeRole ? activeRole.toLowerCase().trim() : (user?.role?.split(',')[0]?.trim()?.toLowerCase() || '');
         const userDept = user?.department?.toLowerCase() || '';
+
+        // AR User can only access Dashboard (and viewing an invoice opened from Dashboard)
+        if (userActiveRole === 'ar user' || userActiveRole === 'ar_user' || userActiveRole === 'ar') {
+            const isViewingInvoiceFromDashboard = currentPath === '/invoices' && Boolean(location.state?.viewInvoice);
+            if (currentPath !== '/dashboard' && !isViewingInvoiceFromDashboard) {
+                return <Navigate to="/dashboard" replace />;
+            }
+        }
 
         // Do not allow admin to access approvals route
         if (currentPath.startsWith('/approvals') && userActiveRole === 'admin') {

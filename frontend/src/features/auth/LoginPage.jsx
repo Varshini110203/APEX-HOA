@@ -93,8 +93,10 @@ const LoginPage = () => {
                             useInvoiceStore.getState().setEntityMaster(rawEntity);
 
                             let targetRoute = '/dashboard';
-                            const roleForRouting = activeRole.toLowerCase();
-                            if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
+                            const roleForRouting = activeRole.toLowerCase().trim();
+                            if (roleForRouting === 'ar user' || roleForRouting === 'ar_user' || roleForRouting === 'ar') {
+                                targetRoute = '/dashboard';
+                            } else if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
                                 targetRoute = '/coding';
                             } else if (roleForRouting === 'scanner') {
                                 targetRoute = '/invoices';

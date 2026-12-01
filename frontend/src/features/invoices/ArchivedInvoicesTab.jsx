@@ -20,7 +20,7 @@ const ACCESSOR_TO_DB_FIELD = {
     deleted_by: "deleted_by",
 };
 
-const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSearch, userRole, view = "condensed" }) => {
+const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChange, externalSearch, userRole, view = "condensed", embedded = false }) => {
     const [records, setRecords]       = useState([]);
     const [total, setTotal]           = useState(0);
     const [isLoading, setIsLoading]   = useState(false);
@@ -69,9 +69,11 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSea
         })
             .then((data) => {
                 const recs = data.data || [];
+                const totalCount = data.total || 0;
                 setRecords(recs);
-                setTotal(data.total || 0);
+                setTotal(totalCount);
                 if (onDataChange) onDataChange(recs);
+                if (onTotalChange) onTotalChange(totalCount);
             })
             .catch((err) => {
                 console.error("Failed to fetch archived invoices", err);
@@ -81,7 +83,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSea
                 );
             })
             .finally(() => setIsLoading(false));
-    }, [onDataChange]);
+    }, [onDataChange, onTotalChange]);
 
     // Initial load
     useEffect(() => {
@@ -152,7 +154,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSea
     }, [view, handleView, userRole, backendFilters]);
 
     return (
-        <div style={{ padding: "0 16px 24px" }}>
+        <div style={embedded ? undefined : { padding: "0 16px 24px" }}>
 
             {/* ── Error ── */}
             {error && (
@@ -172,7 +174,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSea
             )}
 
             {/* ── Table ── */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4">
+            <div className={embedded ? "bg-white rounded-lg shadow-sm border border-gray-200 p-4" : "bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4"}>
                 <DataTable
                     columns={columnDefs}
                     data={records}
@@ -188,7 +190,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onParamsChange, externalSea
                     sortColumn={sortColumn}
                     sortDirection={sortDirection}
                     onSort={handleSort}
-                    maxHeight="calc(100vh - 320px)"
+                    maxHeight={embedded ? "calc(100vh - 270px)" : "calc(100vh - 320px)"}
                     stickyHeader={true}
                     enableColumnFilters={true}
                     columnFilters={columnFilters}
