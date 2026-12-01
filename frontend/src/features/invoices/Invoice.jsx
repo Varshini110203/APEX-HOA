@@ -48,9 +48,15 @@ const Invoice = () => {
         sortColumn, sortDirection, setSort, setSkip, setLimit
     } = useInvoiceStore();
 
+    const user = useAuthStore((state) => state.user);
+    const activeRole = useAuthStore((state) => state.activeRole);
+    const currentRole = (activeRole || user?.role || '').toLowerCase();
+    const isHoaUser = currentRole.split(',').map(r => r.trim()).some(r => r === 'hoa user' || r === 'hoa_user' || r === 'hoa');
+    const userRole = currentRole;
+
     const [localSearch, setLocalSearch] = useState(searchQuery);
     const [columnFilters, setColumnFilters] = useState({});
-    const [pageTab, setPageTab] = useState("in_progress"); // in_progress | posted_stage | processed_payment | paid_payment
+    const [pageTab, setPageTab] = useState(() => (isHoaUser ? "paid_payment" : "in_progress")); // in_progress | posted_stage | processed_payment | paid_payment
     const [openingInvoiceId, setOpeningInvoiceId] = useState(null);
     const [selectedInvoiceIds, setSelectedInvoiceIds] = useState([]);
     const [bulkActionLoading, setBulkActionLoading] = useState(false);
@@ -61,11 +67,11 @@ const Invoice = () => {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const user = useAuthStore((state) => state.user);
-    const activeRole = useAuthStore((state) => state.activeRole);
-    const currentRole = (activeRole || user?.role || '').toLowerCase();
-    const isHoaUser = currentRole.split(',').map(r => r.trim()).some(r => r === 'hoa user' || r === 'hoa_user' || r === 'hoa');
-    const userRole = currentRole;
+    useEffect(() => {
+        if (isHoaUser && pageTab !== "paid_payment") {
+            setPageTab("paid_payment");
+        }
+    }, [isHoaUser, pageTab]);
 
     const backendFilters = useMemo(() => {
         const filters = {};
@@ -408,12 +414,15 @@ const Invoice = () => {
                 <>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 16px", background: "#F7F7F7", borderBottom: "1px solid #E5E7EB", flexWrap: "wrap", gap: "12px" }}>
                         <div style={{ display: "flex", border: "1px solid #D9D9D9", borderRadius: "4px", overflow: "hidden", background: "#FFFFFF", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
-                            {[
-                                { key: "in_progress", label: "In Progress Invoices" },
-                                { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
-                                { key: "processed_payment", label: "Processed Payment Invoices" },
-                                { key: "paid_payment", label: "Paid Payment Invoices" },
-                            ].map(({ key, label }, index, arr) => {
+                            {(isHoaUser
+                                ? [{ key: "paid_payment", label: "Paid Payment Invoices" }]
+                                : [
+                                    { key: "in_progress", label: "In Progress Invoices" },
+                                    { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
+                                    { key: "processed_payment", label: "Processed Payment Invoices" },
+                                    { key: "paid_payment", label: "Paid Payment Invoices" },
+                                ]
+                            ).map(({ key, label }, index, arr) => {
                                 const isActive = pageTab === key;
                                 return (
                                     <button
@@ -470,7 +479,7 @@ const Invoice = () => {
                                     className="!w-auto !h-10 px-4"
                                 />
                             </div>
-                            {isHoaUser && pageTab === 'in_progress' && (
+                            {isHoaUser && pageTab === 'paid_payment' && (
                                 <div style={{ flexShrink: 0 }}>
                                     <CustomButton
                                         variant="primary"
@@ -621,7 +630,7 @@ const Invoice = () => {
                         </div>
                     </div>
 
-                    {(invoiceSection === 1 || isModalOpen) && pageTab === "in_progress" && (
+                    {(invoiceSection === 1 || isModalOpen) && pageTab === "paid_payment" && (
                         <AddInvoiceModal open={isModalOpen} onCancel={handleCancelUpload} onUpload={handleUpload} uploadProgress={uploadProgress} confirmLoading={uploadLoading} />
                     )}
                 </>

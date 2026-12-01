@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { useInvoiceStore } from '../store/invoice.store';
 import useAdminStore from '../store/useAdminStore';
 import SessionTimeoutHandler from './SessionTimeoutHandler';
 
@@ -11,6 +12,8 @@ const ProtectedRoute = () => {
     const navigation = useAdminStore((state) => state.navigation);
     const fetchSettings = useAdminStore((state) => state.fetchSettings);
     const loading = useAdminStore((state) => state.loading);
+    const invoiceSection = useInvoiceStore((state) => state.invoiceSection);
+    const navigationOrigin = useInvoiceStore((state) => state.navigationOrigin);
     const location = useLocation();
 
     useEffect(() => {
@@ -37,11 +40,36 @@ const ProtectedRoute = () => {
         const userActiveRole = activeRole ? activeRole.toLowerCase().trim() : (user?.role?.split(',')[0]?.trim()?.toLowerCase() || '');
         const userDept = user?.department?.toLowerCase() || '';
 
+        const isArUser = userActiveRole === 'ar user' || userActiveRole === 'ar_user' || userActiveRole === 'ar';
+        const isHoaUser = userActiveRole === 'hoa user' || userActiveRole === 'hoa_user' || userActiveRole === 'hoa';
+        const isHoaOrApApprover =
+            userActiveRole === 'hoa approver' ||
+            userActiveRole === 'hoa_approver' ||
+            userActiveRole === 'ap approver' ||
+            userActiveRole === 'ap_approver';
+
+        const isViewingInvoice =
+            currentPath === '/invoices' &&
+            (Boolean(location.state?.viewInvoice) || (invoiceSection === 2 && Boolean(navigationOrigin)));
+
         // AR User can only access Dashboard (and viewing an invoice opened from Dashboard)
-        if (userActiveRole === 'ar user' || userActiveRole === 'ar_user' || userActiveRole === 'ar') {
-            const isViewingInvoiceFromDashboard = currentPath === '/invoices' && Boolean(location.state?.viewInvoice);
-            if (currentPath !== '/dashboard' && !isViewingInvoiceFromDashboard) {
+        if (isArUser) {
+            if (currentPath !== '/dashboard' && !isViewingInvoice) {
                 return <Navigate to="/dashboard" replace />;
+            }
+        }
+
+        // HOA User can only access Dashboard and Invoices
+        if (isHoaUser) {
+            if (currentPath !== '/dashboard' && currentPath !== '/invoices') {
+                return <Navigate to="/invoices" replace />;
+            }
+        }
+
+        // HOA Approver and AP Approver can only access Dashboard and Approvals (and viewing an invoice opened from them)
+        if (isHoaOrApApprover) {
+            if (currentPath !== '/dashboard' && currentPath !== '/approvals' && !isViewingInvoice) {
+                return <Navigate to="/approvals" replace />;
             }
         }
 
@@ -51,7 +79,7 @@ const ProtectedRoute = () => {
         }
 
         // Specific block: non-finance approvers cannot see dashboard
-        if (currentPath === '/dashboard' && userActiveRole.includes('approver') && userDept === 'non-finance') {
+        if (!isHoaOrApApprover && currentPath === '/dashboard' && userActiveRole.includes('approver') && userDept === 'non-finance') {
             return <Navigate to="/invoices" replace />;
         }
 

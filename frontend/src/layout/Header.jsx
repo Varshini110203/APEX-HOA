@@ -139,6 +139,31 @@ const Header = () => {
                     return nav.label === 'Dashboard' || nav.path === '/dashboard';
                 }
 
+                // HOA User only sees Dashboard and Invoices tabs
+                if (trimmedRole === 'hoa user' || trimmedRole === 'hoa_user' || trimmedRole === 'hoa') {
+                    return (
+                        nav.label === 'Dashboard' ||
+                        nav.path === '/dashboard' ||
+                        nav.label === 'Invoices' ||
+                        nav.path === '/invoices'
+                    );
+                }
+
+                // HOA Approver and AP Approver only see Dashboard and Approvals tabs
+                if (
+                    trimmedRole === 'hoa approver' ||
+                    trimmedRole === 'hoa_approver' ||
+                    trimmedRole === 'ap approver' ||
+                    trimmedRole === 'ap_approver'
+                ) {
+                    return (
+                        nav.label === 'Dashboard' ||
+                        nav.path === '/dashboard' ||
+                        nav.label === 'Approvals' ||
+                        nav.path === '/approvals'
+                    );
+                }
+
                 // Check if role has access
                 const roles = nav.roles || [];
                 const roleAccess = roles.some(r => r.toLowerCase() === 'all' || r.toLowerCase() === currentRole);
