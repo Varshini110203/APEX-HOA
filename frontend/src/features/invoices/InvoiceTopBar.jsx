@@ -713,14 +713,14 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                             </div>
 
                             {/* ── Admin: ONLY Refresh & Delegate, nothing else ───────────────────── */}
-                            {isAdmin && (
+                            {/* {isAdmin && (
                                 <button
                                     onClick={() => setShowDelegateModal(true)}
                                     className={getBtnClass("blue", true)}
                                 >
                                     Delegate
                                 </button>
-                            )}
+                            )} */}
 
                             {/* ── HOA User buttons (processed / reworked to HOA) ─────────── */}
                             {isHoaUser && (currentStatus === "processed" || currentStatus === "reworked") && (

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { masterDataService } from '../api/masterdataAPI';
 import { REQUIRED_FIELD, MASTER_DATA_COLUMNS } from '../config/constants';
 import { getERPSystem } from '../utils/envHelper';
+import { syncEntitySelectionIfDefault } from '../utils/entityHelper';
 
 const erpSystem = getERPSystem();
 const defaultTab = REQUIRED_FIELD[erpSystem]?.["Master Data"]?.[0] || 'Entity Master';
@@ -165,6 +166,10 @@ const useMasterDataStore = create((set, get) => ({
             // Backend returns { data: [], total: 0, ... }
             const rows = response.data || [];
             const total = response.total || 0;
+
+            if (tabName === 'Entity Master') {
+                syncEntitySelectionIfDefault(rows);
+            }
 
             set((state) => ({
                 [loadingKey]: false,

@@ -25,7 +25,7 @@ export const QUICK_VIEW_CONFIG = [
             { key: "requestNo", label: "Request Number", type: "input", editable: false },
             { key: "vendorId", label: "Vendor Code", type: "input", editable: false, required: true },
             { key: "vendorName", label: "Vendor Name", type: "input", editable: true, required: true },
-            { key: "invoiceNumber", label: "Invoice Number", type: "input", editable: true, required: true },
+            { key: "invoiceNumber", label: "Original Invoice Number", type: "input", editable: true, required: true },
             { key: "referenceNumber", label: "Reference Number", type: "input", editable: true, required: getERPSystem() !== "Zoho" },
             { key: "dueDate", label: "Due Date", type: "date", editable: true, required: getERPSystem() !== "Zoho" },
             { key: "postingDate", label: "Posting Date", type: "date", editable: true, required: getERPSystem() !== "Zoho" },
@@ -82,7 +82,7 @@ export const QUICK_VIEW_CONFIG = [
         type: "form",
         fields: [
             { key: "requestNo", label: "Request Number", type: "input", editable: false, required: true },
-            { key: "invoiceNumber", label: "Invoice Number", type: "input", editable: true, required: true },
+            { key: "invoiceNumber", label: "Original Invoice Number", type: "input", editable: true, required: true },
             { key: "vendorName", label: "Vendor Name", type: "input", editable: true, required: true },
             { key: "vendorId", label: "Vendor Code", type: "input", editable: false, required: true },
             { key: "invoiceDate", label: "Vendor Invoice Date", type: "date", editable: true, required: true },

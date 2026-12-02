@@ -9,9 +9,7 @@ import toast from '../../utils/toast';
 import { icons } from '../../file';
 import AlertModal from '../../shared/components/AlertModal';
 import { getBackendURL } from '../../utils/getBackendURL';
-import { getERPSystem } from '../../utils/envHelper';
-import { useCommonStore } from '../../store/common.store';
-import { useInvoiceStore } from '../../store/invoice.store';
+import { applyDefaultEntityFromMaster, getDefaultRouteForRole } from '../../utils/entityHelper';
 
 const LoginPage = () => {
     const navigate = useNavigate();
@@ -76,38 +74,8 @@ const LoginPage = () => {
                         const activeRole = sessionStorage.getItem('active_role') || userRoles[0] || 'HOA USER';
                         useAuthStore.getState().setActiveRole(activeRole);
 
-                        if (getERPSystem() === 'Zoho' && userRoles.length <= 1) {
-                            const entityId = 'DEFAULT';
-                            const entityName = 'Consolidated Analytics';
-                            const entityDisplayName = `${entityId} - ${entityName}`;
-                            
-                            useCommonStore.getState().setEntity(entityId);
-                            sessionStorage.setItem('selected_entity', entityId);
-                            sessionStorage.setItem('selected_entity_name', entityDisplayName);
-
-                            const rawEntity = {
-                                entity_id: entityId,
-                                entity_name: entityName,
-                                id: 0
-                            };
-                            useInvoiceStore.getState().setEntityMaster(rawEntity);
-
-                            let targetRoute = '/dashboard';
-                            const roleForRouting = activeRole.toLowerCase();
-                            if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
-                                targetRoute = '/coding';
-                            } else if (roleForRouting === 'scanner') {
-                                targetRoute = '/invoices';
-                            } else if (roleForRouting.includes('approver')) {
-                                targetRoute = '/approvals';
-                            } else if (roleForRouting.includes('user')) {
-                                targetRoute = '/invoices';
-                            }
-
-                            navigate(targetRoute);
-                        } else {
-                            navigate('/select-entity');
-                        }
+                        await applyDefaultEntityFromMaster();
+                        navigate(getDefaultRouteForRole(activeRole));
                 }
             } else {
                 setError('Invalid response from server');

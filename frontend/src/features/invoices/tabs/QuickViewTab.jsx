@@ -999,9 +999,14 @@ const QuickViewTab = ({ isAllFields = false, showOnlyHeader = false }) => {
         return QUICK_VIEW_CONFIG.filter(section => {
             if (section.visible && !section.visible(quickViewFormData, entityMaster)) return false;
 
-            // For HOA user/approver in Quick View: ONLY show "HOA Fields" and "Line Items"
-            if (isHoaUserOrApprover && !isAllFields) {
-                return section.section === "HOA Fields" || section.section === "Line Items";
+            // For HOA user/approver: hide Line Items and in Quick View ONLY show "HOA Fields"
+            if (isHoaUserOrApprover) {
+                if (!isAllFields) {
+                    return section.section === "HOA Fields";
+                }
+                if (section.section === "Line Items") {
+                    return false;
+                }
             }
 
             return (showOnlyHeader
