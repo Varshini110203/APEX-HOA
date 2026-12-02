@@ -17,13 +17,28 @@ const ProtectedRoute = () => {
     const location = useLocation();
 
     useEffect(() => {
-        if (token && navigation.length === 0 && !loading) {
+        if (token && user?.ispasswordchange !== false && navigation.length === 0 && !loading) {
             fetchSettings();
         }
-    }, [token, navigation.length, loading, fetchSettings]);
+    }, [token, user?.ispasswordchange, navigation.length, loading, fetchSettings]);
 
     if (!token) {
         return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    const currentPath = location.pathname;
+
+    // Force users with unchanged default password to stay on first-time password change page
+    if (user?.ispasswordchange === false) {
+        if (currentPath !== '/change-password-first-time') {
+            return <Navigate to="/change-password-first-time" state={{ email: user?.email }} replace />;
+        }
+        return (
+            <>
+                <SessionTimeoutHandler />
+                <Outlet />
+            </>
+        );
     }
 
     if (loading && navigation.length === 0) {
@@ -32,10 +47,9 @@ const ProtectedRoute = () => {
 
     // Role-based route protection
     // If navigation is loaded, check if current path is allowed for user role
-    const currentPath = location.pathname;
     
     // Skip protection for main entry points or if navigation hasn't loaded yet
-    if (navigation.length > 0 && currentPath !== '/select-entity' && currentPath !== '/select-role') {
+    if (navigation.length > 0 && currentPath !== '/select-entity' && currentPath !== '/select-role' && currentPath !== '/change-password-first-time') {
         // Use activeRole if available, otherwise fallback to first role from user.role string
         const userActiveRole = activeRole ? activeRole.toLowerCase().trim() : (user?.role?.split(',')[0]?.trim()?.toLowerCase() || '');
         const userDept = user?.department?.toLowerCase() || '';

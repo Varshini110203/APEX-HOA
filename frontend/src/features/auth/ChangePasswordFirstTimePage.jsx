@@ -1,15 +1,18 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation } from 'react-router-dom';
 import AuthLayout from '../../layout/AuthLayout';
 import CustomInput from '../../shared/components/CustomInput';
 import CustomButton from '../../shared/components/CustomButton';
 import API from '../services/api';
+import { useAuthStore } from '../../store/authStore';
 import toast from '../../utils/toast';
 
 const ChangePasswordFirstTimePage = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const email = location.state?.email || '';
+    const user = useAuthStore((state) => state.user);
+    const logout = useAuthStore((state) => state.logout);
+    const email = location.state?.email || user?.email || '';
     
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -39,7 +42,8 @@ const ChangePasswordFirstTimePage = () => {
             });
 
             toast.success('Password updated successfully! Please login again.');
-            navigate('/login');
+            logout();
+            navigate('/login', { replace: true });
         } catch (err) {
             const errMsg = err.response?.data?.detail || err.message || 'Failed to update password';
             setError(errMsg);
@@ -49,9 +53,13 @@ const ChangePasswordFirstTimePage = () => {
         }
     };
 
+    const handleBackToLogin = () => {
+        logout();
+        navigate('/login', { replace: true });
+    };
+
     if (!email) {
-        navigate('/login');
-        return null;
+        return <Navigate to="/login" replace />;
     }
 
     return (
@@ -98,7 +106,7 @@ const ChangePasswordFirstTimePage = () => {
                 </div>
 
                 <div className="mt-6 text-center text-sm text-gray-500">
-                    Back to <button type="button" onClick={() => navigate('/login')} className="text-blue-500 hover:underline">Login</button>
+                    Back to <button type="button" onClick={handleBackToLogin} className="text-blue-500 hover:underline">Login</button>
                 </div>
             </form>
         </AuthLayout>
