@@ -69,13 +69,16 @@ const LoginPage = () => {
                     toast.info('Please change your password to continue');
                     navigate('/change-password-first-time', { state: { email: response.data.email || email } });
                 } else {
-                        // Set the active role (similar to SelectEntityPage default behavior)
-                        const userRoles = userObj.role ? userObj.role.split(',').map(r => r.trim()) : [];
-                        const activeRole = sessionStorage.getItem('active_role') || userRoles[0] || 'HOA USER';
-                        useAuthStore.getState().setActiveRole(activeRole);
-
+                        const userRoles = userObj.role ? userObj.role.split(',').map(r => r.trim()).filter(Boolean) : [];
                         await applyDefaultEntityFromMaster();
-                        navigate(getDefaultRouteForRole(activeRole));
+
+                        if (userRoles.length > 1) {
+                            navigate('/select-role');
+                        } else {
+                            const activeRole = userRoles[0] || 'HOA USER';
+                            useAuthStore.getState().setActiveRole(activeRole);
+                            navigate(getDefaultRouteForRole(activeRole));
+                        }
                 }
             } else {
                 setError('Invalid response from server');

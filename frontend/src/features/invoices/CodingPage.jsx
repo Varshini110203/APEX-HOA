@@ -13,6 +13,7 @@ import { useCommonStore } from '../../store/common.store';
 import { formatCurrency, formatIST } from '../../utils/formatters';
 
 const ACCESSOR_TO_DB_FIELD = {
+    request_id: "request_id",
     vendor_name: "vendor_name",
     vendor_id: "vendor_id",
     invoice_number: "invoice_number",
@@ -149,6 +150,14 @@ const CodingPage = ({
             accessor: "s_no",
             width: 80,
             render: (_, row, idx) => (currentPage - 1) * itemsPerPage + idx + 1,
+        },
+        {
+            header: "Request ID",
+            accessor: "request_id",
+            minWidth: 130,
+            sortable: true,
+            filterable: true,
+            render: (val, row) => val || row?.requestNo || row?.requestId || "-",
         },
         {
             header: "Vendor Name",

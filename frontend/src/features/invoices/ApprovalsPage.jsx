@@ -211,6 +211,15 @@ const ApprovalsPage = () => {
             render: (val, row, idx) => (currentPage - 1) * itemsPerPage + (row.index + 1)
         },
         {
+            header: "Request ID",
+            accessor: "request_id",
+            sortable: true,
+            filterable: true,
+            onGetOptions: (col, search) => getInvoiceFilterOptions(col, { approvals_view: true }, 'approvals', search),
+            onClick: () => handleSort("request_id"),
+            render: (val, row) => val || row?.requestNo || row?.requestId || "-",
+        },
+        {
             header: "Vendor Name",
             accessor: "vendor_name",
             sortable: true,

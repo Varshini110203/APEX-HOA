@@ -173,6 +173,11 @@ const Header = () => {
                     return false;
                 }
 
+                // Do not display Settings for AP user
+                if ((nav.label === 'Settings' || nav.path === '/settings') && (trimmedRole.includes('ap user') || trimmedRole === 'ap_user' || (trimmedRole.includes('ap') && !trimmedRole.includes('approver')))) {
+                    return false;
+                }
+
                 // Show Master Data and Settings for scanner, coder, and user roles as well
                 if ((nav.label === 'Master Data' || nav.label === 'Settings') && (currentRole === 'scanner' || currentRole === 'coder' || currentRole.includes('user'))) {
                     return true;

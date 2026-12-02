@@ -35,7 +35,7 @@ const ProtectedRoute = () => {
     const currentPath = location.pathname;
     
     // Skip protection for main entry points or if navigation hasn't loaded yet
-    if (navigation.length > 0 && currentPath !== '/select-entity') {
+    if (navigation.length > 0 && currentPath !== '/select-entity' && currentPath !== '/select-role') {
         // Use activeRole if available, otherwise fallback to first role from user.role string
         const userActiveRole = activeRole ? activeRole.toLowerCase().trim() : (user?.role?.split(',')[0]?.trim()?.toLowerCase() || '');
         const userDept = user?.department?.toLowerCase() || '';
@@ -98,6 +98,11 @@ const ProtectedRoute = () => {
         if ((currentPath.startsWith('/master-data') || currentPath.startsWith('/settings')) && userActiveRole.includes('hoa')) {
             return <Navigate to="/invoices" replace />;
         }
+
+        // Do not allow AP user to access settings route
+        if (currentPath.startsWith('/settings') && isApUser) {
+            return <Navigate to="/invoices" replace />;
+        }
         
         // Find if this path requires specific roles
         const navItem = navigation.find(nav => 
@@ -111,6 +116,8 @@ const ProtectedRoute = () => {
             );
 
             if ((navItem.path === '/master-data' || navItem.path === '/settings') && userActiveRole.includes('hoa')) {
+                hasAccess = false;
+            } else if (navItem.path === '/settings' && isApUser) {
                 hasAccess = false;
             } else if ((navItem.path === '/master-data' || navItem.path === '/settings') && (userActiveRole === 'scanner' || userActiveRole === 'coder' || userActiveRole.includes('user'))) {
                 hasAccess = true;
