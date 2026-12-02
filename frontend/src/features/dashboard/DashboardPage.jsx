@@ -17,7 +17,7 @@ import { useDashboardStore } from '../../store/dashboard.store';
 import toast from '../../utils/toast';
 
 const DASHBOARD_TABS = [
-    { key: "all", label: "All Invoices" },
+    { key: "all", label: "Other Invoices" },
     { key: "request_closed", label: "Closed Request Invoices" },
     { key: "delete", label: "Deleted Invoices" },
     { key: "archive", label: "Archived Invoices" },
