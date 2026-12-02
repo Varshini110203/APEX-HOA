@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { message } from 'antd';
-import { DownloadOutlined, EyeOutlined, InboxOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { DownloadOutlined, EyeOutlined, InboxOutlined, SearchOutlined } from '@ant-design/icons';
 import { formatCurrency, formatIST } from '../../utils/formatters';
-import { getInvoicePdf, getInvoices, getInvoiceFilterOptions, fetchDeletedInvoices, archiveInvoice } from '../../api/invoiceApi';
+import { exportToExcel } from '../../utils/excelExport';
+import { getInvoices, getInvoiceFilterOptions, fetchDeletedInvoices, archiveInvoice } from '../../api/invoiceApi';
 import { useInvoiceData } from '../hooks/useInvoiceData';
 import { StatusBadge, getStatusLabel, getNextApprover, getFullColumns } from '../invoices/invoiceColumns';
 import ArchivedInvoicesTab from '../invoices/ArchivedInvoicesTab';
@@ -94,7 +95,6 @@ const DashboardPage = React.memo(() => {
     const [localSearch, setLocalSearch] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
     const [columnFilters, setColumnFilters] = useState({});
-    const [downloadingId, setDownloadingId] = useState(null);
     const [deletedRecords, setDeletedRecords] = useState([]);
     const [deletedTotal, setDeletedTotal] = useState(0);
     const [deletedParams, setDeletedParams] = useState(null);
@@ -164,33 +164,6 @@ const DashboardPage = React.memo(() => {
     });
 
     const displayTotal = pageTab === "delete" ? deletedTotal : total;
-
-    // Handle single invoice PDF download
-    const handleDownloadPdf = useCallback(async (row) => {
-        if (!row?.id) return;
-        setDownloadingId(row.id);
-        const hideMsg = message.loading(`Preparing download for invoice ${row.invoice_number || row.id}...`, 0);
-        try {
-            const isDeletedRecord = pageTab === "delete" || Boolean(row.is_archived || row.is_deleted);
-            const blob = await getInvoicePdf(row.id, isDeletedRecord);
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement("a");
-            link.href = url;
-            const baseName = row.original_filename || row.invoice_number || `invoice_${row.id}`;
-            link.download = baseName.toLowerCase().endsWith('.pdf') ? baseName : `${baseName}.pdf`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            window.URL.revokeObjectURL(url);
-            toast.success(`Invoice ${row.invoice_number || row.id} downloaded successfully.`);
-        } catch (err) {
-            console.error("Failed to download invoice PDF:", err);
-            toast.error("Failed to download invoice PDF.");
-        } finally {
-            hideMsg();
-            setDownloadingId(null);
-        }
-    }, [pageTab]);
 
     // Handle view invoice in viewer
     const handleView = useCallback((row) => {
@@ -349,7 +322,25 @@ const DashboardPage = React.memo(() => {
             header: "Entity", 
             accessor: (row) => row.entity || "-" 
         },
-    ], []); 
+    ], []);
+
+    // Handle single invoice Excel download
+    const handleDownloadExcel = useCallback((row) => {
+        if (!row) return;
+        try {
+            const cols = pageTab === "archive"
+                ? exportColumns.filter((col) => col.header !== "Next Action By")
+                : exportColumns;
+            const rawName = row.invoice_number || row.request_id || `invoice_${row.id}`;
+            const safeName = String(rawName).replace(/[\\/:*?"<>|]/g, "_");
+            const timestamp = dayjs().format("YYYY-MM-DD_HH-mm-ss");
+            exportToExcel([row], cols, `${safeName}_${timestamp}.xlsx`);
+            toast.success(`Invoice ${row.invoice_number || row.id} downloaded as Excel.`);
+        } catch (err) {
+            console.error("Failed to download invoice Excel:", err);
+            toast.error("Failed to download invoice Excel.");
+        }
+    }, [exportColumns, pageTab]);
 
     // Table Columns definition: All HOA fields with filtering enabled
     const columns = useMemo(() => {
@@ -535,21 +526,15 @@ const DashboardPage = React.memo(() => {
                 sortable: false,
                 filterable: false,
                 render: (_, row) => {
-                    const isDownloading = downloadingId === row.id;
                     const canArchive = isUserOrScanner && row.status === 'request_closed';
                     return (
                         <div className="flex items-center justify-center gap-3">
                             <button
-                                onClick={() => handleDownloadPdf(row)}
-                                disabled={isDownloading}
-                                className="text-[#24A1DD] hover:text-[#1d82b2] transition-colors cursor-pointer disabled:opacity-50"
-                                title="Download Invoice PDF"
+                                onClick={() => handleDownloadExcel(row)}
+                                className="text-[#24A1DD] hover:text-[#1d82b2] transition-colors cursor-pointer"
+                                title="Download Invoice Excel"
                             >
-                                {isDownloading ? (
-                                    <LoadingOutlined style={{ fontSize: 16 }} spin />
-                                ) : (
-                                    <DownloadOutlined style={{ fontSize: 16 }} />
-                                )}
+                                <DownloadOutlined style={{ fontSize: 16 }} />
                             </button>
                             <button
                                 onClick={() => handleView(row)}
@@ -589,7 +574,7 @@ const DashboardPage = React.memo(() => {
                 return await getInvoiceFilterOptions(dbField, otherFilters, apiTab, search);
             } : undefined
         }));
-    }, [downloadingId, handleDownloadPdf, handleView, handleArchive, isUserOrScanner, backendFilters, pageTab, apiTab]);
+    }, [handleDownloadExcel, handleView, handleArchive, isUserOrScanner, backendFilters, pageTab, apiTab]);
 
     return (
         <div className="relative bg-[#F7F7F7] p-4 space-y-4 min-h-[400px]">
