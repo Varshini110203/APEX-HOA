@@ -92,11 +92,11 @@ const Header = () => {
         setIsDropdownOpen(false);
 
         let targetRoute = '/dashboard';
-        const role = targetRole.toLowerCase();
-        if (role === 'admin') {
+        const role = targetRole.toLowerCase().trim();
+        if (role === 'admin' || role === 'ar user' || role === 'ar_user' || role === 'ar') {
             targetRoute = '/dashboard';
         } else if (role.includes('ap user') || role === 'coder' || (role.includes('ap') && !role.includes('approver'))) {
-            targetRoute = '/coding';
+            targetRoute = '/invoices';
         } else if (role.includes('approver')) {
             targetRoute = '/approvals';
         } else if (role.includes('user')) {
@@ -133,6 +133,37 @@ const Header = () => {
 
         const filtered = navItems
             .filter(nav => {
+                // AR User only sees Dashboard tab
+                const trimmedRole = currentRole.trim();
+                if (trimmedRole === 'ar user' || trimmedRole === 'ar_user' || trimmedRole === 'ar') {
+                    return nav.label === 'Dashboard' || nav.path === '/dashboard';
+                }
+
+                // HOA User only sees Dashboard and Invoices tabs
+                if (trimmedRole === 'hoa user' || trimmedRole === 'hoa_user' || trimmedRole === 'hoa') {
+                    return (
+                        nav.label === 'Dashboard' ||
+                        nav.path === '/dashboard' ||
+                        nav.label === 'Invoices' ||
+                        nav.path === '/invoices'
+                    );
+                }
+
+                // HOA Approver and AP Approver only see Dashboard and Approvals tabs
+                if (
+                    trimmedRole === 'hoa approver' ||
+                    trimmedRole === 'hoa_approver' ||
+                    trimmedRole === 'ap approver' ||
+                    trimmedRole === 'ap_approver'
+                ) {
+                    return (
+                        nav.label === 'Dashboard' ||
+                        nav.path === '/dashboard' ||
+                        nav.label === 'Approvals' ||
+                        nav.path === '/approvals'
+                    );
+                }
+
                 // Check if role has access
                 const roles = nav.roles || [];
                 const roleAccess = roles.some(r => r.toLowerCase() === 'all' || r.toLowerCase() === currentRole);
@@ -147,9 +178,9 @@ const Header = () => {
                     return true;
                 }
 
-                // Show Coding tab for AP user / coder
-                if (nav.label === 'Coding') {
-                    return currentRole.includes('ap user') || currentRole === 'coder' || (currentRole.includes('ap') && !currentRole.includes('approver'));
+                // Coding is now under Invoices, so do not show a separate Coding tab in header
+                if (nav.label === 'Coding' || nav.path === '/coding') {
+                    return false;
                 }
 
                 // Do not display Approvals tab for admin

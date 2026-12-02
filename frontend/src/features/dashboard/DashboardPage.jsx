@@ -1,14 +1,35 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { message } from 'antd';
-import { DownloadOutlined, EyeOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons';
+import { DownloadOutlined, EyeOutlined, InboxOutlined, LoadingOutlined, SearchOutlined } from '@ant-design/icons';
 import { formatCurrency, formatIST } from '../../utils/formatters';
-import { getInvoicePdf, getInvoices, getInvoiceFilterOptions } from '../../api/invoiceApi';
+import { getInvoicePdf, getInvoices, getInvoiceFilterOptions, fetchDeletedInvoices, archiveInvoice } from '../../api/invoiceApi';
 import { useInvoiceData } from '../hooks/useInvoiceData';
-import { StatusBadge, getStatusLabel, getNextApprover } from '../invoices/invoiceColumns';
+import { StatusBadge, getStatusLabel, getNextApprover, getFullColumns } from '../invoices/invoiceColumns';
+import ArchivedInvoicesTab from '../invoices/ArchivedInvoicesTab';
 import DataTable from '../../components/ui/DataTable';
 import ExportButton from '../../shared/components/ExportButton';
+import AlertModal from '../../shared/components/AlertModal';
+import { useAuthStore } from '../../store/authStore';
+import { useCommonStore } from '../../store/common.store';
+import { useDashboardStore } from '../../store/dashboard.store';
 import toast from '../../utils/toast';
+
+const DASHBOARD_TABS = [
+    { key: "all", label: "Other Invoices" },
+    { key: "request_closed", label: "Closed Request Invoices" },
+    { key: "delete", label: "Deleted Invoices" },
+    { key: "archive", label: "Archived Invoices" },
+];
+
+const EXPORT_FILE_NAMES = {
+    all: "All_Invoices_Dashboard.xlsx",
+    all_status: "All_Status_Invoice_Dashboard.xlsx",
+    request_closed: "Closed_Request_Invoices_Dashboard.xlsx",
+    delete: "Deleted_Invoices_Dashboard.xlsx",
+    archive: "Archived_Invoices_Dashboard.xlsx",
+};
 
 const ACCESSOR_TO_DB_FIELD = {
     request_id: "request_id",
@@ -39,6 +60,31 @@ const ACCESSOR_TO_DB_FIELD = {
 
 const DashboardPage = React.memo(() => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
+
+    const user = useAuthStore((state) => state.user);
+    const activeRole = useAuthStore((state) => state.activeRole);
+    const currentRole = (activeRole || user?.role || '').toLowerCase();
+    const isAdmin = currentRole.split(',').map((r) => r.trim()).includes('admin');
+    const allowedRoles = ["scanner", "coder", "admin", "hoa user", "ap user", "ar user"];
+    const isUserOrScanner = allowedRoles.includes(currentRole) || (currentRole && currentRole.includes('user'));
+
+    const entity = useCommonStore((state) => state.entity);
+    const storedPageTab = useDashboardStore((state) => state.activeTab);
+    const setPageTab = useDashboardStore((state) => state.setActiveTab);
+    const pageTab = (!isAdmin && storedPageTab === "all_status") ? "all" : storedPageTab;
+    const apiTab = pageTab;
+
+    const visibleTabs = useMemo(
+        () => (isAdmin ? [...DASHBOARD_TABS, { key: "all_status", label: "All Status Invoice" }] : DASHBOARD_TABS),
+        [isAdmin]
+    );
+
+    useEffect(() => {
+        if (!isAdmin && storedPageTab === "all_status") {
+            setPageTab("all");
+        }
+    }, [isAdmin, storedPageTab, setPageTab]);
 
     // Table state
     const [skip, setSkip] = useState(0);
@@ -49,6 +95,17 @@ const DashboardPage = React.memo(() => {
     const [searchQuery, setSearchQuery] = useState("");
     const [columnFilters, setColumnFilters] = useState({});
     const [downloadingId, setDownloadingId] = useState(null);
+    const [deletedRecords, setDeletedRecords] = useState([]);
+    const [deletedTotal, setDeletedTotal] = useState(0);
+    const [deletedParams, setDeletedParams] = useState(null);
+    const [archiveModalState, setArchiveModalState] = useState({ isOpen: false, data: null, loading: false });
+
+    const handleTabChange = useCallback((nextTab) => {
+        if (nextTab === pageTab) return;
+        setPageTab(nextTab);
+        setSkip(0);
+        setColumnFilters({});
+    }, [pageTab, setPageTab]);
 
     // Debounce search input
     useEffect(() => {
@@ -94,16 +151,19 @@ const DashboardPage = React.memo(() => {
         setSkip(0);
     }, [columnFilters]);
 
-    // Fetch all invoices without filtering (tab: "all")
-    const { invoices, total, isLoading } = useInvoiceData({
+    // Fetch invoices for the active dashboard tab (disabled on "delete", which uses ArchivedInvoicesTab)
+    const { invoices, total, isLoading, refetch } = useInvoiceData({
         skip,
         limit,
         search: searchQuery,
         filters: backendFilters,
         sort_by: sortColumn,
         sort_dir: sortDirection,
-        tab: "all"
+        tab: apiTab,
+        enabled: pageTab !== "delete",
     });
+
+    const displayTotal = pageTab === "delete" ? deletedTotal : total;
 
     // Handle single invoice PDF download
     const handleDownloadPdf = useCallback(async (row) => {
@@ -111,8 +171,8 @@ const DashboardPage = React.memo(() => {
         setDownloadingId(row.id);
         const hideMsg = message.loading(`Preparing download for invoice ${row.invoice_number || row.id}...`, 0);
         try {
-            const isArchived = row.status === 'archived' || row.is_archived;
-            const blob = await getInvoicePdf(row.id, isArchived);
+            const isDeletedRecord = pageTab === "delete" || Boolean(row.is_archived || row.is_deleted);
+            const blob = await getInvoicePdf(row.id, isDeletedRecord);
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
@@ -130,21 +190,59 @@ const DashboardPage = React.memo(() => {
             hideMsg();
             setDownloadingId(null);
         }
-    }, []);
+    }, [pageTab]);
 
     // Handle view invoice in viewer
     const handleView = useCallback((row) => {
         navigate('/invoices', { state: { viewInvoice: row, from: '/dashboard' } });
     }, [navigate]);
 
-    // Export all invoices without filtering / pagination limit
+    // Handle archive invoice (for Closed Request Invoices)
+    const handleArchive = useCallback((data) => {
+        setArchiveModalState({ isOpen: true, data, loading: false });
+    }, []);
+
+    const confirmArchive = async () => {
+        const { data } = archiveModalState;
+        if (!data?.id) return;
+        setArchiveModalState(prev => ({ ...prev, loading: true }));
+        try {
+            await archiveInvoice(data.id);
+            toast.success("Invoice archived successfully");
+            await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+            await queryClient.invalidateQueries({ queryKey: ["invoices"] });
+            refetch();
+            setArchiveModalState({ isOpen: false, data: null, loading: false });
+        } catch (err) {
+            console.error("Archive invoice error:", err);
+            toast.error(err?.response?.data?.detail || "Failed to archive invoice");
+            setArchiveModalState(prev => ({ ...prev, loading: false }));
+        }
+    };
+
+    // Export invoices without filtering / pagination limit
     const handleFetchAllForExport = useCallback(async () => {
         try {
+            if (pageTab === "delete") {
+                const params = deletedParams || {
+                    invoice_number: searchQuery || undefined,
+                    sort_by: "deleted_at",
+                    sort_dir: "desc",
+                    filters: {}
+                };
+                const res = await fetchDeletedInvoices({
+                    ...params,
+                    skip: 0,
+                    limit: -1
+                });
+                return res?.data || [];
+            }
+
             const res = await getInvoices({
                 skip: 0,
                 limit: -1,
                 show_all: true,
-                tab: "all",
+                tab: apiTab,
                 filters: Object.keys(backendFilters).length > 0 ? backendFilters : undefined,
                 search: searchQuery || undefined,
                 sort_by: sortColumn,
@@ -153,10 +251,14 @@ const DashboardPage = React.memo(() => {
             return res?.data || [];
         } catch (err) {
             console.error("Export fetch error:", err);
-            toast.error("Failed to fetch all invoices for export.");
+            toast.error("Failed to fetch invoices for export.");
             return [];
         }
-    }, [sortColumn, sortDirection, backendFilters, searchQuery]);
+    }, [pageTab, apiTab, deletedParams, sortColumn, sortDirection, backendFilters, searchQuery]);
+
+    const deletedExportColumns = useMemo(() => (
+        getFullColumns(handleView, null, null, currentRole, null, true, true)
+    ), [handleView, currentRole]);
 
     const exportColumns = useMemo(() => [
         { 
@@ -434,6 +536,7 @@ const DashboardPage = React.memo(() => {
                 filterable: false,
                 render: (_, row) => {
                     const isDownloading = downloadingId === row.id;
+                    const canArchive = isUserOrScanner && row.status === 'request_closed';
                     return (
                         <div className="flex items-center justify-center gap-3">
                             <button
@@ -455,41 +558,87 @@ const DashboardPage = React.memo(() => {
                             >
                                 <EyeOutlined style={{ fontSize: 16 }} />
                             </button>
+                            {canArchive && (
+                                <button
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleArchive(row);
+                                    }}
+                                    className="text-emerald-500 hover:text-emerald-700 transition-colors cursor-pointer"
+                                    title="Archive"
+                                >
+                                    <InboxOutlined style={{ fontSize: 16 }} />
+                                </button>
+                            )}
                         </div>
                     );
                 },
             },
         ];
 
-        return cols.map(col => ({
+        const visibleCols = pageTab === "archive"
+            ? cols.filter(col => col.accessor !== "next_approver")
+            : cols;
+
+        return visibleCols.map(col => ({
             ...col,
             onGetOptions: col.filterable ? async (accessor, search) => {
                 const dbField = ACCESSOR_TO_DB_FIELD[accessor] || accessor;
                 const otherFilters = { ...backendFilters };
                 delete otherFilters[dbField];
-                return await getInvoiceFilterOptions(dbField, otherFilters, "all", search);
+                return await getInvoiceFilterOptions(dbField, otherFilters, apiTab, search);
             } : undefined
         }));
-    }, [downloadingId, handleDownloadPdf, handleView, backendFilters]);
+    }, [downloadingId, handleDownloadPdf, handleView, handleArchive, isUserOrScanner, backendFilters, pageTab, apiTab]);
 
     return (
         <div className="relative bg-[#F7F7F7] p-4 space-y-4 min-h-[400px]">
-            {/* Top Toolbar: Search & Export/Download */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                    <h1 className="text-xl font-bold text-gray-800">All Invoices</h1>
-                    <span className="text-xs bg-[#24A1DD]/10 text-[#24A1DD] px-2.5 py-1 rounded-full font-semibold">
-                        {total} {total === 1 ? 'Invoice' : 'Invoices'}
+            {/* Top Toolbar: Tabs, Search & Export/Download */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <div style={{ display: "flex", flexWrap: "wrap", border: "1px solid #D9D9D9", borderRadius: "4px", overflow: "hidden", background: "#FFFFFF", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
+                        {visibleTabs.map(({ key, label }, index, arr) => {
+                            const isActive = pageTab === key;
+                            return (
+                                <button
+                                    key={key}
+                                    onClick={() => handleTabChange(key)}
+                                    style={{
+                                        padding: "8px 16px",
+                                        whiteSpace: "nowrap",
+                                        fontSize: 14,
+                                        fontWeight: isActive ? 700 : 500,
+                                        color: "black",
+                                        background: isActive ? "#BAE7FF" : "#FFFFFF",
+                                        border: "none",
+                                        borderRight: index < arr.length - 1 ? "1px solid #D9D9D9" : "none",
+                                        cursor: "pointer",
+                                        transition: "background-color 0.2s, color 0.2s",
+                                        outline: "none",
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                    }}
+                                    onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = "#FAFAFA"; }}
+                                    onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = "#FFFFFF"; }}
+                                >
+                                    {label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <span className="text-xs bg-[#24A1DD]/10 text-[#24A1DD] px-2.5 py-1 rounded-full font-semibold whitespace-nowrap">
+                        {displayTotal} {displayTotal === 1 ? 'Invoice' : 'Invoices'}
                     </span>
                 </div>
 
-                <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                <div className="flex items-center gap-3 ml-auto justify-end">
                     {/* Search Input */}
-                    <div className="relative w-full sm:w-72">
+                    <div className="relative w-64 sm:w-72">
                         <SearchOutlined className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                         <input
                             type="text"
-                            placeholder="Search invoices, loan number..."
+                            placeholder={pageTab === "delete" ? "Search deleted..." : "Search invoices, loan number..."}
                             value={localSearch}
                             onChange={(e) => setLocalSearch(e.target.value)}
                             className="w-full pl-9 pr-3 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-md focus:outline-none focus:border-[#24A1DD] focus:bg-white transition-colors"
@@ -498,43 +647,70 @@ const DashboardPage = React.memo(() => {
 
                     {/* Export to Excel Button */}
                     <ExportButton
+                        data={pageTab === "delete" ? deletedRecords : invoices}
                         fetchData={handleFetchAllForExport}
-                        columns={exportColumns}
-                        fileName="All_Invoices_Dashboard.xlsx"
+                        columns={pageTab === "delete" ? deletedExportColumns : exportColumns}
+                        fileName={EXPORT_FILE_NAMES[pageTab] || "All_Invoices_Dashboard.xlsx"}
                         label="Download All"
-                        className="!h-9 !px-4 whitespace-nowrap"
+                        className="!w-auto !h-9 !px-4 whitespace-nowrap shrink-0"
                     />
                 </div>
             </div>
 
             {/* Invoices Table */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-                <DataTable
-                    columns={columns}
-                    data={invoices ?? []}
-                    loading={isLoading}
-                    totalItems={total}
-                    currentPage={Math.floor(skip / limit) + 1}
-                    itemsPerPage={limit}
-                    onPageChange={(page) => setSkip((page - 1) * limit)}
-                    onItemsPerPageChange={(newLimit) => {
-                        setLimit(newLimit);
-                        setSkip(0);
-                    }}
-                    sortColumn={sortColumn}
-                    sortDirection={sortDirection}
-                    onSort={(col, dir) => {
-                        setSortColumn(col);
-                        setSortDirection(dir);
-                    }}
-                    maxHeight="calc(100vh - 270px)"
-                    stickyHeader={true}
-                    enableColumnFilters={true}
-                    columnFilters={columnFilters}
-                    onColumnFiltersChange={setColumnFilters}
-                    transparent={true}
+            {pageTab === "delete" ? (
+                <ArchivedInvoicesTab
+                    key={`${entity || "default"}-delete`}
+                    onView={handleView}
+                    onDataChange={setDeletedRecords}
+                    onTotalChange={setDeletedTotal}
+                    onParamsChange={setDeletedParams}
+                    externalSearch={searchQuery}
+                    userRole={currentRole}
+                    embedded={true}
                 />
-            </div>
+            ) : (
+                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                    <DataTable
+                        columns={columns}
+                        data={invoices ?? []}
+                        loading={isLoading}
+                        totalItems={total}
+                        currentPage={Math.floor(skip / limit) + 1}
+                        itemsPerPage={limit}
+                        onPageChange={(page) => setSkip((page - 1) * limit)}
+                        onItemsPerPageChange={(newLimit) => {
+                            setLimit(newLimit);
+                            setSkip(0);
+                        }}
+                        sortColumn={sortColumn}
+                        sortDirection={sortDirection}
+                        onSort={(col, dir) => {
+                            setSortColumn(col);
+                            setSortDirection(dir);
+                        }}
+                        maxHeight="calc(100vh - 270px)"
+                        stickyHeader={true}
+                        enableColumnFilters={true}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
+                        transparent={true}
+                    />
+                </div>
+            )}
+
+            <AlertModal
+                isOpen={archiveModalState.isOpen}
+                onClose={() => setArchiveModalState({ isOpen: false, data: null, loading: false })}
+                onConfirm={confirmArchive}
+                title="Archive Invoice?"
+                message="Are you sure you want to archive this invoice?"
+                confirmText="Archive"
+                cancelText="Cancel"
+                type="info"
+                loading={archiveModalState.loading}
+                confirmBtnVariant="primary"
+            />
         </div>
     );
 });

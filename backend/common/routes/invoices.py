@@ -1113,6 +1113,56 @@ async def upload_invoices(
     }
 
 
+def _apply_invoice_tab_filter(
+    expressions: list,
+    tab: Optional[str],
+    is_admin: bool,
+    exclude_uploading: bool = False,
+) -> None:
+    """Append SQLAlchemy status filter expressions for the requested invoice tab."""
+    if tab == "posted_stage":
+        expressions.append(Invoice.status == InvoiceStatusEnum.SAGE_POSTED)
+    elif tab == "processed_payment":
+        expressions.append(Invoice.status == InvoiceStatusEnum.PROCESSED_PAYMENT)
+    elif tab in ("paid_payment", "paid"):
+        expressions.append(or_(
+            Invoice.status == InvoiceStatusEnum.PAID,
+            Invoice.status == "paid",
+            Invoice.status == "paid_payment"
+        ))
+    elif tab == "request_closed":
+        expressions.append(Invoice.status == InvoiceStatusEnum.REQUEST_CLOSED)
+    elif tab == "archive":
+        expressions.append(Invoice.status == InvoiceStatusEnum.ARCHIVED)
+    elif tab == "all_status" and is_admin:
+        # Admin-only view: return all invoices across all statuses without tab/status filtering
+        pass
+    elif tab in ("all", "all_status"):
+        # All Invoices view: exclude Request Closed, Archived, and Deleted statuses
+        expressions.append(or_(
+            Invoice.status.is_(None),
+            Invoice.status.notin_([
+                InvoiceStatusEnum.REQUEST_CLOSED,
+                InvoiceStatusEnum.ARCHIVED,
+                InvoiceStatusEnum.DELETED,
+            ])
+        ))
+    elif tab == "in_progress" or not tab:
+        # Default view: Exclude Posted, Processed Payment, Paid Payment, Request Closed, and Archived
+        conditions = [
+            Invoice.status != InvoiceStatusEnum.SAGE_POSTED,
+            Invoice.status != InvoiceStatusEnum.PROCESSED_PAYMENT,
+            Invoice.status != InvoiceStatusEnum.PAID,
+            Invoice.status != "paid",
+            Invoice.status != "paid_payment",
+            Invoice.status != InvoiceStatusEnum.REQUEST_CLOSED,
+            Invoice.status != InvoiceStatusEnum.ARCHIVED,
+        ]
+        if exclude_uploading:
+            conditions.append(Invoice.status != InvoiceStatusEnum.UPLOADING)
+        expressions.append(and_(*conditions))
+
+
 @router.get("/", response_model=InvoicePaginatedResponse)
 async def get_invoices(
     current_user: UserResponse = Depends(get_current_user),
@@ -1162,35 +1212,7 @@ async def get_invoices(
     target_emails = [user_email] + [d[0].lower() for d in active_delegations]
 
     # Apply Tab-based filtering
-    if tab == "posted_stage":
-        expressions.append(Invoice.status == InvoiceStatusEnum.SAGE_POSTED)
-    elif tab == "processed_payment":
-        expressions.append(Invoice.status == InvoiceStatusEnum.PROCESSED_PAYMENT)
-    elif tab in ("paid_payment", "paid"):
-        expressions.append(or_(
-            Invoice.status == InvoiceStatusEnum.PAID,
-            Invoice.status == "paid",
-            Invoice.status == "paid_payment"
-        ))
-    elif tab == "request_closed":
-        expressions.append(Invoice.status == InvoiceStatusEnum.REQUEST_CLOSED)
-    elif tab == "archive":
-        expressions.append(Invoice.status == InvoiceStatusEnum.ARCHIVED)
-    elif tab == "all":
-        # Return all invoices without tab/status filtering
-        pass
-    elif tab == "in_progress" or not tab:
-        # Default view: Exclude Posted, Processed Payment, Paid Payment, Request Closed, and Archived
-        expressions.append(and_(
-            Invoice.status != InvoiceStatusEnum.SAGE_POSTED,
-            Invoice.status != InvoiceStatusEnum.PROCESSED_PAYMENT,
-            Invoice.status != InvoiceStatusEnum.PAID,
-            Invoice.status != "paid",
-            Invoice.status != "paid_payment",
-            Invoice.status != InvoiceStatusEnum.REQUEST_CLOSED,
-            Invoice.status != InvoiceStatusEnum.ARCHIVED,
-            Invoice.status != InvoiceStatusEnum.UPLOADING
-        ))
+    _apply_invoice_tab_filter(expressions, tab, is_admin, exclude_uploading=True)
 
     # Parse JSON filters if provided
     if filters:
@@ -1570,36 +1592,6 @@ async def get_invoice_filter_options(
     repo_filters = {"entity": entity}
     expressions = []
 
-    # Apply Tab-based filtering (same logic as get_invoices)
-    if tab == "posted_stage":
-        expressions.append(Invoice.status == InvoiceStatusEnum.SAGE_POSTED)
-    elif tab == "processed_payment":
-        expressions.append(Invoice.status == InvoiceStatusEnum.PROCESSED_PAYMENT)
-    elif tab in ("paid_payment", "paid"):
-        expressions.append(or_(
-            Invoice.status == InvoiceStatusEnum.PAID,
-            Invoice.status == "paid",
-            Invoice.status == "paid_payment"
-        ))
-    elif tab == "request_closed":
-        expressions.append(Invoice.status == InvoiceStatusEnum.REQUEST_CLOSED)
-    elif tab == "archive":
-        expressions.append(Invoice.status == InvoiceStatusEnum.ARCHIVED)
-    elif tab == "all":
-        # Return all invoices without tab/status filtering
-        pass
-    elif tab == "in_progress" or not tab:
-        # Default view: Exclude Posted, Processed Payment, Paid Payment, Request Closed, and Archived
-        expressions.append(and_(
-            Invoice.status != InvoiceStatusEnum.SAGE_POSTED,
-            Invoice.status != InvoiceStatusEnum.PROCESSED_PAYMENT,
-            Invoice.status != InvoiceStatusEnum.PAID,
-            Invoice.status != "paid",
-            Invoice.status != "paid_payment",
-            Invoice.status != InvoiceStatusEnum.REQUEST_CLOSED,
-            Invoice.status != InvoiceStatusEnum.ARCHIVED
-        ))
-    
     # Pre-calculate user info for complex filters (same as get_invoices)
     user_email = current_user.email.lower()
     user_dept = (current_user.department or "").lower()
@@ -1608,6 +1600,9 @@ async def get_invoice_filter_options(
     is_admin = "admin" in user_roles
     is_coder = any(r in ["hoa user", "ap user", "ar user", "hoa_user", "ap_user", "ar_user", "coder"] for r in user_roles) or any("user" in r for r in user_roles)
     is_scanner = "scanner" in user_roles
+
+    # Apply Tab-based filtering (same logic as get_invoices)
+    _apply_invoice_tab_filter(expressions, tab, is_admin, exclude_uploading=False)
     
     # Get active delegations for current level logic
     curr_time = get_ist_now()

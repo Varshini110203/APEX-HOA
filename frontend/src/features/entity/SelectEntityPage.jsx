@@ -219,10 +219,12 @@ const SelectEntityPage = () => {
     }
 
     let targetRoute = "/dashboard";
-    const roleForRouting = activeRole.toLowerCase();
+    const roleForRouting = activeRole.toLowerCase().trim();
 
-    if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
-      targetRoute = "/coding";
+    if (roleForRouting === 'ar user' || roleForRouting === 'ar_user' || roleForRouting === 'ar') {
+      targetRoute = "/dashboard";
+    } else if (roleForRouting.includes('ap user') || roleForRouting === 'coder' || (roleForRouting.includes('ap') && !roleForRouting.includes('approver'))) {
+      targetRoute = "/invoices";
     } else if (roleForRouting === 'scanner') {
       targetRoute = "/invoices";
     } else if (roleForRouting.includes('approver')) {
