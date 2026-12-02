@@ -84,8 +84,8 @@ const ProtectedRoute = () => {
             }
         }
 
-        // Do not allow admin to access approvals route
-        if (currentPath.startsWith('/approvals') && userActiveRole === 'admin') {
+        // Do not allow admin to access approvals or invoices list route directly (allow viewing an invoice opened from Dashboard)
+        if (userActiveRole === 'admin' && (currentPath.startsWith('/approvals') || (currentPath.startsWith('/invoices') && !isViewingInvoice))) {
             return <Navigate to="/dashboard" replace />;
         }
 

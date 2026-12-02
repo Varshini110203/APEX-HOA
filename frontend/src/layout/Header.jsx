@@ -188,8 +188,8 @@ const Header = () => {
                     return false;
                 }
 
-                // Do not display Approvals tab for admin
-                if (nav.label === 'Approvals' && currentRole === 'admin') {
+                // Do not display Approvals or Invoices tab for admin
+                if ((nav.label === 'Approvals' || nav.label === 'Invoices' || nav.path === '/invoices') && trimmedRole === 'admin') {
                     return false;
                 }
 
