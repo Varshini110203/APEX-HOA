@@ -13,6 +13,7 @@ import TestDatePicker from './pages/TestDatePicker';
 import ToastProvider from './components/ToastProvider';
 import ChangePasswordFirstTimePage from './features/auth/ChangePasswordFirstTimePage';
 import SSOCallback from './features/auth/SSOCallback';
+import SelectRolePage from './features/auth/SelectRolePage';
 
 import { ConfigProvider } from 'antd';
 import Invoice from './features/invoices/Invoice';
@@ -46,6 +47,7 @@ function App() {
           {/* Protected Routes */}
           <Route element={<ProtectedRoute />}>
             <Route path="/select-entity" element={<SelectEntityPage />} />
+            <Route path="/select-role" element={<SelectRolePage />} />
             <Route path="/change-password-first-time" element={<ChangePasswordFirstTimePage />} />
 
             <Route element={<AppLayout />}>

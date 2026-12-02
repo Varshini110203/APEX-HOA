@@ -20,7 +20,7 @@ const ACCESSOR_TO_DB_FIELD = {
     deleted_by: "deleted_by",
 };
 
-const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChange, externalSearch, userRole, view = "condensed", embedded = false }) => {
+const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChange, externalSearch, externalFromDate = "", externalToDate = "", userRole, view = "condensed", embedded = false }) => {
     const [records, setRecords]       = useState([]);
     const [total, setTotal]           = useState(0);
     const [isLoading, setIsLoading]   = useState(false);
@@ -52,8 +52,17 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChan
                 }
             }
         });
+        if (externalFromDate || externalToDate) {
+            filters.uploaded_at = {
+                op: "between",
+                val: [
+                    externalFromDate ? `${externalFromDate} 00:00:00` : "",
+                    externalToDate ? `${externalToDate} 23:59:59` : "",
+                ],
+            };
+        }
         return filters;
-    }, [columnFilters]);
+    }, [columnFilters, externalFromDate, externalToDate]);
 
 
     const load = useCallback((currentSkip = 0, currentLimit = 50, searchVal = "", sCol = "deleted_at", sDir = "desc", filters = {}) => {
@@ -96,10 +105,10 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChan
         setSkip(0);
     }, [externalSearch]);
 
-    // Reset skip when filters change
+    // Reset skip when filters or external date range change
     useEffect(() => {
         setSkip(0);
-    }, [columnFilters]);
+    }, [columnFilters, externalFromDate, externalToDate]);
 
     // Expose current parameters to parent for full-record export
     useEffect(() => {
@@ -154,7 +163,10 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChan
     }, [view, handleView, userRole, backendFilters]);
 
     return (
-        <div style={embedded ? undefined : { padding: "0 16px 24px" }}>
+        <div
+            className={embedded ? "flex-1 min-h-0 flex flex-col overflow-hidden" : undefined}
+            style={embedded ? undefined : { padding: "0 16px 24px" }}
+        >
 
             {/* ── Error ── */}
             {error && (
@@ -174,7 +186,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChan
             )}
 
             {/* ── Table ── */}
-            <div className={embedded ? "bg-white rounded-lg shadow-sm border border-gray-200 p-4" : "bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4"}>
+            <div className={embedded ? "flex-1 min-h-0 flex flex-col bg-white rounded-lg shadow-sm border border-gray-200 p-3 overflow-hidden" : "bg-white rounded-lg shadow-sm border border-gray-200 p-4 mt-4"}>
                 <DataTable
                     columns={columnDefs}
                     data={records}
@@ -190,7 +202,7 @@ const ArchivedInvoicesTab = ({ onView, onDataChange, onTotalChange, onParamsChan
                     sortColumn={sortColumn}
                     sortDirection={sortDirection}
                     onSort={handleSort}
-                    maxHeight={embedded ? "calc(100vh - 270px)" : "calc(100vh - 320px)"}
+                    maxHeight={embedded ? "calc(100vh - 310px)" : "calc(100vh - 320px)"}
                     stickyHeader={true}
                     enableColumnFilters={true}
                     columnFilters={columnFilters}

@@ -48,12 +48,16 @@ export default function SSOCallback() {
                 setStatus("Redirecting...");
                 toast.success("SSO Login Successful");
 
-                const userRoles = userObj.role ? userObj.role.split(',').map(r => r.trim()) : [];
-                const activeRole = sessionStorage.getItem('active_role') || userRoles[0] || 'HOA USER';
-                useAuthStore.getState().setActiveRole(activeRole);
-
+                const userRoles = userObj.role ? userObj.role.split(',').map(r => r.trim()).filter(Boolean) : [];
                 await applyDefaultEntityFromMaster();
-                navigate(getDefaultRouteForRole(activeRole), { replace: true });
+
+                if (userRoles.length > 1) {
+                    navigate('/select-role', { replace: true });
+                } else {
+                    const activeRole = userRoles[0] || 'HOA USER';
+                    useAuthStore.getState().setActiveRole(activeRole);
+                    navigate(getDefaultRouteForRole(activeRole), { replace: true });
+                }
 
             } catch (err) {
                 console.error("SSO exchange failed:", err);

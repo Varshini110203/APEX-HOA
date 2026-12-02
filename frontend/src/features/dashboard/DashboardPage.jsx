@@ -17,7 +17,7 @@ import { useDashboardStore } from '../../store/dashboard.store';
 import toast from '../../utils/toast';
 
 const DASHBOARD_TABS = [
-    { key: "all", label: "Other Invoices" },
+    { key: "all", label: "In Progress Invoices" },
     { key: "request_closed", label: "Closed Request Invoices" },
     { key: "delete", label: "Deleted Invoices" },
     { key: "archive", label: "Archived Invoices" },
@@ -66,8 +66,10 @@ const DashboardPage = React.memo(() => {
     const activeRole = useAuthStore((state) => state.activeRole);
     const currentRole = (activeRole || user?.role || '').toLowerCase();
     const isAdmin = currentRole.split(',').map((r) => r.trim()).includes('admin');
-    const allowedRoles = ["scanner", "coder", "admin", "hoa user", "ap user", "ar user"];
-    const isUserOrScanner = allowedRoles.includes(currentRole) || (currentRole && currentRole.includes('user'));
+    const canArchiveRole = useMemo(() => {
+        const roles = currentRole.split(',').map((r) => r.trim());
+        return roles.some((r) => ['hoa user', 'ap user', 'hoa_user', 'ap_user', 'admin'].includes(r));
+    }, [currentRole]);
 
     const entity = useCommonStore((state) => state.entity);
     const storedPageTab = useDashboardStore((state) => state.activeTab);
@@ -76,7 +78,7 @@ const DashboardPage = React.memo(() => {
     const apiTab = pageTab;
 
     const visibleTabs = useMemo(
-        () => (isAdmin ? [...DASHBOARD_TABS, { key: "all_status", label: "All Status Invoice" }] : DASHBOARD_TABS),
+        () => (isAdmin ? [...DASHBOARD_TABS, { key: "all_status", label: "All Invoices" }] : DASHBOARD_TABS),
         [isAdmin]
     );
 
@@ -93,6 +95,8 @@ const DashboardPage = React.memo(() => {
     const [sortDirection, setSortDirection] = useState("desc");
     const [localSearch, setLocalSearch] = useState("");
     const [searchQuery, setSearchQuery] = useState("");
+    const [fromDate, setFromDate] = useState("");
+    const [toDate, setToDate] = useState("");
     const [columnFilters, setColumnFilters] = useState({});
     const [downloadingId, setDownloadingId] = useState(null);
     const [deletedRecords, setDeletedRecords] = useState([]);
@@ -144,12 +148,21 @@ const DashboardPage = React.memo(() => {
                 filters[dbField] = value.trim();
             }
         });
+        if (fromDate || toDate) {
+            filters.uploaded_at = {
+                op: "between",
+                val: [
+                    fromDate ? `${fromDate} 00:00:00` : "",
+                    toDate ? `${toDate} 23:59:59` : "",
+                ],
+            };
+        }
         return filters;
-    }, [columnFilters]);
+    }, [columnFilters, fromDate, toDate]);
 
     useEffect(() => {
         setSkip(0);
-    }, [columnFilters]);
+    }, [columnFilters, fromDate, toDate]);
 
     // Fetch invoices for the active dashboard tab (disabled on "delete", which uses ArchivedInvoicesTab)
     const { invoices, total, isLoading, refetch } = useInvoiceData({
@@ -330,6 +343,10 @@ const DashboardPage = React.memo(() => {
             accessor: (row) => row.uploaded_by || "-" 
         },
         { 
+            header: "Uploaded At", 
+            accessor: (row) => row?.uploaded_at ? formatIST(row.uploaded_at) : "-" 
+        },
+        { 
             header: "Status", 
             accessor: (row) => getStatusLabel(row.status, row?.current_approver_level, row) 
         },
@@ -485,6 +502,15 @@ const DashboardPage = React.memo(() => {
                 render: (val) => val || "-",
             },
             {
+                header: "Uploaded At",
+                accessor: "uploaded_at",
+                sortable: true,
+                filterable: true,
+                filterType: 'date',
+                getFilterValue: (row) => row?.uploaded_at ? formatIST(row.uploaded_at) : "",
+                render: (val) => val ? formatIST(val) : "-",
+            },
+            {
                 header: "Status",
                 accessor: "status",
                 sortable: true,
@@ -536,7 +562,7 @@ const DashboardPage = React.memo(() => {
                 filterable: false,
                 render: (_, row) => {
                     const isDownloading = downloadingId === row.id;
-                    const canArchive = isUserOrScanner && row.status === 'request_closed';
+                    const canArchive = canArchiveRole && (row.status || '').toLowerCase() === 'request_closed';
                     return (
                         <div className="flex items-center justify-center gap-3">
                             <button
@@ -567,7 +593,7 @@ const DashboardPage = React.memo(() => {
                                     className="text-emerald-500 hover:text-emerald-700 transition-colors cursor-pointer"
                                     title="Archive"
                                 >
-                                    <InboxOutlined style={{ fontSize: 16 }} />
+                                    <InboxOutlined style={{ fontSize: 14 }} />
                                 </button>
                             )}
                         </div>
@@ -589,12 +615,12 @@ const DashboardPage = React.memo(() => {
                 return await getInvoiceFilterOptions(dbField, otherFilters, apiTab, search);
             } : undefined
         }));
-    }, [downloadingId, handleDownloadPdf, handleView, handleArchive, isUserOrScanner, backendFilters, pageTab, apiTab]);
+    }, [downloadingId, handleDownloadPdf, handleView, handleArchive, canArchiveRole, backendFilters, pageTab, apiTab]);
 
     return (
-        <div className="relative bg-[#F7F7F7] p-4 space-y-4 min-h-[400px]">
-            {/* Top Toolbar: Tabs, Search & Export/Download */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="h-full flex flex-col overflow-hidden bg-[#F7F7F7] p-3 gap-3">
+            {/* Top Toolbar: Tabs on first line, Search & Download All on next line */}
+            <div className="shrink-0 bg-white rounded-lg shadow-sm border border-gray-200 px-4 py-2.5 flex flex-col gap-2.5">
                 <div className="flex flex-wrap items-center gap-3">
                     <div style={{ display: "flex", flexWrap: "wrap", border: "1px solid #D9D9D9", borderRadius: "4px", overflow: "hidden", background: "#FFFFFF", boxShadow: "0 1px 2px rgba(0,0,0,0.03)" }}>
                         {visibleTabs.map(({ key, label }, index, arr) => {
@@ -632,13 +658,45 @@ const DashboardPage = React.memo(() => {
                     </span>
                 </div>
 
-                <div className="flex items-center gap-3 ml-auto justify-end">
+                <div className="flex flex-wrap items-center justify-end gap-3">
+                    {/* Uploaded At Date Range */}
+                    <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-gray-500 whitespace-nowrap">From</span>
+                        <input
+                            type="date"
+                            aria-label="From Date"
+                            value={fromDate}
+                            max={toDate || undefined}
+                            onChange={(e) => setFromDate(e.target.value)}
+                            className="px-2.5 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-md focus:outline-none focus:border-[#24A1DD] focus:bg-white transition-colors text-gray-700"
+                        />
+                        <span className="text-xs font-medium text-gray-500 whitespace-nowrap">To</span>
+                        <input
+                            type="date"
+                            aria-label="To Date"
+                            value={toDate}
+                            min={fromDate || undefined}
+                            onChange={(e) => setToDate(e.target.value)}
+                            className="px-2.5 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-md focus:outline-none focus:border-[#24A1DD] focus:bg-white transition-colors text-gray-700"
+                        />
+                        {(fromDate || toDate) && (
+                            <button
+                                type="button"
+                                onClick={() => { setFromDate(""); setToDate(""); }}
+                                className="text-xs text-[#24A1DD] hover:text-[#1d82b2] font-medium px-1.5 py-1 cursor-pointer whitespace-nowrap"
+                                title="Clear date filter"
+                            >
+                                Clear
+                            </button>
+                        )}
+                    </div>
+
                     {/* Search Input */}
-                    <div className="relative w-64 sm:w-72">
+                    <div className="relative w-44 sm:w-48">
                         <SearchOutlined className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                         <input
                             type="text"
-                            placeholder={pageTab === "delete" ? "Search deleted..." : "Search invoices, loan number..."}
+                            placeholder={pageTab === "delete" ? "Search deleted..." : "Search invoices"}
                             value={localSearch}
                             onChange={(e) => setLocalSearch(e.target.value)}
                             className="w-full pl-9 pr-3 py-1.5 text-sm bg-gray-50 border border-gray-200 rounded-md focus:outline-none focus:border-[#24A1DD] focus:bg-white transition-colors"
@@ -666,11 +724,13 @@ const DashboardPage = React.memo(() => {
                     onTotalChange={setDeletedTotal}
                     onParamsChange={setDeletedParams}
                     externalSearch={searchQuery}
+                    externalFromDate={fromDate}
+                    externalToDate={toDate}
                     userRole={currentRole}
                     embedded={true}
                 />
             ) : (
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+                <div className="flex-1 min-h-0 flex flex-col bg-white rounded-lg shadow-sm border border-gray-200 p-3 overflow-hidden">
                     <DataTable
                         columns={columns}
                         data={invoices ?? []}
@@ -689,7 +749,7 @@ const DashboardPage = React.memo(() => {
                             setSortColumn(col);
                             setSortDirection(dir);
                         }}
-                        maxHeight="calc(100vh - 270px)"
+                        maxHeight="calc(100vh - 310px)"
                         stickyHeader={true}
                         enableColumnFilters={true}
                         columnFilters={columnFilters}
