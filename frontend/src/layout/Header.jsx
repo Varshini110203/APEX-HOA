@@ -397,7 +397,7 @@ const Header = () => {
                         const left = (window.screen.width / 2) - (width / 2);
                         const top = (window.screen.height / 2) - (height / 2);
                         window.open(
-                            '/AP_User_Guide_Current_Workflow_updated_1.pdf',
+                            '/APEX_HOA_USERGUIDE.pdf',
                             'UserGuide',
                             `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes,status=no,menubar=no,toolbar=no`
                         );
