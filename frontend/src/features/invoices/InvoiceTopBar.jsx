@@ -28,7 +28,7 @@ const MODAL_ACTIONS = {
     "repost-sage": { label: "Repost to Sage", okText: "Repost", danger: false },
     recall: { label: "Recall Invoice", okText: "Recall", danger: true },
     "process-payment": { label: "Processed Payment", okText: "Processed Payment", danger: false },
-    "mark-paid": { label: "Mark as Cleared", okText: "Cleared", danger: false },
+    "mark-paid": { label: "Mark as Paid", okText: "Paid", danger: false },
     "close-request": { label: "Request Closed", okText: "Request Closed", danger: false },
 };
 
@@ -238,8 +238,8 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                 await queryClient.invalidateQueries({ queryKey: ["invoices"] });
                 await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
                 resetQuickView();
-            setEditingEnabled(false);
-            setIsEditingEnabled?.(false);
+                setEditingEnabled(false);
+                setIsEditingEnabled?.(false);
                 setInvoiceSection(1);
                 navigate("/invoices");
             } else {
@@ -332,8 +332,8 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                 await queryClient.invalidateQueries({ queryKey: ["invoices"] });
                 await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
                 resetQuickView();
-            setEditingEnabled(false);
-            setIsEditingEnabled?.(false);
+                setEditingEnabled(false);
+                setIsEditingEnabled?.(false);
                 setInvoiceSection(1);
                 navigate("/invoices");
             } else {
@@ -655,8 +655,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                 {/* Right — Action buttons */}
                 <div className="flex items-center gap-3">
                     {["rejected", "sage_posted", "processed_payment", "paid", "paid_payment", "request_closed", "deleted", "archived"].includes((currentStatus || "").toLowerCase()) && (
-                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border shadow-sm ${
-                            (currentStatus || "").toLowerCase() === "sage_posted"
+                        <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border shadow-sm ${(currentStatus || "").toLowerCase() === "sage_posted"
                                 ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                                 : (currentStatus || "").toLowerCase() === "processed_payment"
                                     ? "bg-indigo-50 border-indigo-200 text-indigo-700"
@@ -668,8 +667,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                                                 ? "bg-blue-50 border-blue-200 text-blue-700"
                                                 : "bg-red-50 border-red-200 text-red-700"
                             }`}>
-                            <div className={`w-2 h-2 rounded-full ${
-                                (currentStatus || "").toLowerCase() === "sage_posted"
+                            <div className={`w-2 h-2 rounded-full ${(currentStatus || "").toLowerCase() === "sage_posted"
                                     ? "bg-emerald-500"
                                     : (currentStatus || "").toLowerCase() === "processed_payment"
                                         ? "bg-indigo-500"
@@ -680,14 +678,14 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                                                 : (currentStatus || "").toLowerCase() === "archived"
                                                     ? "bg-blue-500"
                                                     : "bg-red-500"
-                            }`} />
+                                }`} />
                             <span className="text-[11px] font-bold uppercase tracking-wider custom-font-creato leading-none">
                                 {(currentStatus || "").toLowerCase() === "sage_posted"
                                     ? `Posted to ${getERPSystem()}`
                                     : (currentStatus || "").toLowerCase() === "processed_payment"
                                         ? "Processed Payment"
                                         : (currentStatus || "").toLowerCase() === "paid" || (currentStatus || "").toLowerCase() === "paid_payment"
-                                            ? "Cleared"
+                                            ? "Paid"
                                             : (currentStatus || "").toLowerCase() === "request_closed"
                                                 ? "Request Closed"
                                                 : (currentStatus || "").toLowerCase() === "rejected"
@@ -819,7 +817,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                                             disabled={!!actionLoading}
                                             onClick={() => openModal("mark-paid")}
                                         >
-                                            {busy("mark-paid") ? "Saving..." : "Cleared"}
+                                            {busy("mark-paid") ? "Saving..." : "Paid"}
                                         </CustomButton>
                                     </div>
                                 </>
@@ -1024,12 +1022,12 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                         )}
                         {modal.action === "process-payment" && (
                             <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
-                                This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Cleared.
+                                This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Paid.
                             </div>
                         )}
                         {modal.action === "mark-paid" && (
                             <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-700">
-                                This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Cleared Payment Invoices</strong> for HOA User closure.
+                                This invoice will be marked as <strong>Paid</strong> and moved to <strong>Paid Payment Invoices</strong> for HOA User closure.
                             </div>
                         )}
                         {modal.action === "close-request" && (

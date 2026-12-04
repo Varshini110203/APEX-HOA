@@ -1,10 +1,10 @@
 import React, { useMemo, memo } from "react";
-import { 
-    CheckOutlined, 
-    EditOutlined, 
-    UploadOutlined, 
-    ArrowRightOutlined, 
-    CloseOutlined, 
+import {
+    CheckOutlined,
+    EditOutlined,
+    UploadOutlined,
+    ArrowRightOutlined,
+    CloseOutlined,
     UndoOutlined,
     CloudUploadOutlined,
     ExclamationCircleOutlined,
@@ -60,7 +60,7 @@ const mapActionToUIKey = (action) => {
     if (actionLower.includes("recalled")) return "recalled";
     if (actionLower.includes("posted")) return "sage_posted";
     if (actionLower.includes("processed payment") || actionLower.includes("processed_payment")) return "processed_payment";
-    if (actionLower.includes("paid payment") || actionLower.includes("paid_payment") || actionLower === "paid" || actionLower.includes("payment paid") || actionLower.includes("cleared")) return "paid_payment";
+    if (actionLower.includes("paid payment") || actionLower.includes("paid_payment") || actionLower === "paid" || actionLower.includes("payment paid")) return "paid_payment";
     if (actionLower.includes("request closed") || actionLower.includes("request_closed")) return "request_closed";
     if (actionLower.includes("failure") || actionLower.includes("failed")) return "sage_failed";
     if (actionLower.includes("reposted")) return "sage_reposted";
@@ -123,14 +123,14 @@ const AuditItem = memo(({ item, isLast }) => {
     return (
         <div className="flex gap-4 group">
             <div className="flex flex-col items-center">
-                <div 
+                <div
                     className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm transition-transform group-hover:scale-105"
                     style={{ background: config.iconBg, color: "#ffffff" }}
                 >
                     {config.icon}
                 </div>
                 {!isLast && (
-                    <div 
+                    <div
                         className="w-[2px] flex-1 mt-1 mb-1 rounded-full opacity-30"
                         style={{ minHeight: "40px", background: config.lineBg }}
                     />
@@ -139,7 +139,7 @@ const AuditItem = memo(({ item, isLast }) => {
 
             <div className="pb-8 flex-1">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span 
+                    <span
                         className="text-[11px] font-bold px-2 py-[2px] rounded uppercase tracking-wider shadow-sm"
                         style={{ background: config.labelBg, color: config.labelColor }}
                     >
@@ -175,7 +175,7 @@ const AuditItem = memo(({ item, isLast }) => {
                         ))}
                     </div>
                 )}
-                
+
                 {item.comment && !details.some(d => d.key === "comment") && (
                     <div className="mt-2 text-[12px] italic text-gray-400 bg-gray-50/50 p-2 rounded border border-dashed border-gray-100">
                         "{item.comment}"
@@ -196,14 +196,14 @@ const AuditTrailTab = () => {
     const { viewInvoiceId, activeInvoiceData } = useInvoiceStore();
     const isArchived = activeInvoiceData?.is_archived;
 
-    const { 
-        getAuditData: fetchedAuditData, 
-        isAuditLoading, 
-        isAuditError 
+    const {
+        getAuditData: fetchedAuditData,
+        isAuditLoading,
+        isAuditError
     } = getAuditflowSync(!isArchived ? viewInvoiceId : null);
 
-    const getAuditData = isArchived 
-        ? activeInvoiceData.audit_logs || [] 
+    const getAuditData = isArchived
+        ? activeInvoiceData.audit_logs || []
         : fetchedAuditData;
 
     const content = useMemo(() => {
@@ -262,10 +262,10 @@ const AuditTrailTab = () => {
         return (
             <div className="space-y-0">
                 {processedList.map((item, index) => (
-                    <AuditItem 
-                        key={item.id || index} 
-                        item={item} 
-                        isLast={index === processedList.length - 1} 
+                    <AuditItem
+                        key={item.id || index}
+                        item={item}
+                        isLast={index === processedList.length - 1}
                     />
                 ))}
             </div>

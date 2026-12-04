@@ -205,7 +205,6 @@ def _apply_status_label_filters(status_vals, expressions, db):
                 "Rejected": "rejected",
                 "Processed": "processed",
                 "Processed Payment": "processed_payment",
-                "Cleared": "paid",
                 "Paid": "paid",
                 "Paid Payment": "paid",
                 "Request Closed": "request_closed",
