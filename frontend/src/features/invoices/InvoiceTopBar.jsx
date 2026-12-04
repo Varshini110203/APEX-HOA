@@ -1029,7 +1029,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                         )}
                         {modal.action === "mark-paid" && (
                             <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-700">
-                                This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Paid Payment Invoices</strong> for HOA User closure.
+                                This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Cleared Payment Invoices</strong> for HOA User closure.
                             </div>
                         )}
                         {modal.action === "close-request" && (

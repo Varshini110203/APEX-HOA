@@ -435,7 +435,7 @@ const Invoice = () => {
     };
 
     const visibleTabs = isHoaUser
-        ? [{ key: "paid_payment", label: "Paid Payment Invoices" }]
+        ? [{ key: "paid_payment", label: "Cleared Payment Invoices" }]
         : isApUser
             ? [
                 { key: "coding", label: "Coding" },
@@ -446,7 +446,7 @@ const Invoice = () => {
                 { key: "in_progress", label: "In Progress Invoices" },
                 { key: "posted_stage", label: `Posted To ${getERPSystem()} Invoices` },
                 { key: "processed_payment", label: "Processed Payment Invoices" },
-                { key: "paid_payment", label: "Paid Payment Invoices" },
+                { key: "paid_payment", label: "Cleared Payment Invoices" },
             ];
 
     return (
