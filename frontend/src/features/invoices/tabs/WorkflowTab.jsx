@@ -864,7 +864,7 @@ const WorkflowTab = () => {
                 apSteps.push({
                     title: "AP User",
                     status: isApPaidCompleted ? "completed" : (["processed_payment"].includes(currentStatus) ? "queued" : (postSageApPaidStep?.status || "queued")),
-                    subtitle: isApPaidCompleted && apPaidUserActor ? getUserDisplayName(apPaidUserActor) : (isApPaidCompleted ? "Paid" : "In Queue"),
+                    subtitle: isApPaidCompleted && apPaidUserActor ? getUserDisplayName(apPaidUserActor) : (isApPaidCompleted ? "Cleared" : "In Queue"),
                     time: isApPaidCompleted && apPaidTimestamp ? formatStepTime(apPaidTimestamp) : null,
                     comment: apPaidComment
                 });

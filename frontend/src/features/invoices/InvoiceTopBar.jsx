@@ -28,7 +28,7 @@ const MODAL_ACTIONS = {
     "repost-sage": { label: "Repost to Sage", okText: "Repost", danger: false },
     recall: { label: "Recall Invoice", okText: "Recall", danger: true },
     "process-payment": { label: "Processed Payment", okText: "Processed Payment", danger: false },
-    "mark-paid": { label: "Mark as Paid", okText: "Paid", danger: false },
+    "mark-paid": { label: "Mark as Cleared", okText: "Cleared", danger: false },
     "close-request": { label: "Request Closed", okText: "Request Closed", danger: false },
 };
 
@@ -687,7 +687,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                                     : (currentStatus || "").toLowerCase() === "processed_payment"
                                         ? "Processed Payment"
                                         : (currentStatus || "").toLowerCase() === "paid" || (currentStatus || "").toLowerCase() === "paid_payment"
-                                            ? "Paid"
+                                            ? "Cleared"
                                             : (currentStatus || "").toLowerCase() === "request_closed"
                                                 ? "Request Closed"
                                                 : (currentStatus || "").toLowerCase() === "rejected"
@@ -819,7 +819,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                                             disabled={!!actionLoading}
                                             onClick={() => openModal("mark-paid")}
                                         >
-                                            {busy("mark-paid") ? "Saving..." : "Paid"}
+                                            {busy("mark-paid") ? "Saving..." : "Cleared"}
                                         </CustomButton>
                                     </div>
                                 </>
@@ -1024,12 +1024,12 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                         )}
                         {modal.action === "process-payment" && (
                             <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
-                                This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Paid.
+                                This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Cleared.
                             </div>
                         )}
                         {modal.action === "mark-paid" && (
                             <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-700">
-                                This invoice will be marked as <strong>Paid</strong> and moved to <strong>Paid Payment Invoices</strong> for HOA User closure.
+                                This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Paid Payment Invoices</strong> for HOA User closure.
                             </div>
                         )}
                         {modal.action === "close-request" && (

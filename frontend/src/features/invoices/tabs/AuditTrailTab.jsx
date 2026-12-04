@@ -60,7 +60,7 @@ const mapActionToUIKey = (action) => {
     if (actionLower.includes("recalled")) return "recalled";
     if (actionLower.includes("posted")) return "sage_posted";
     if (actionLower.includes("processed payment") || actionLower.includes("processed_payment")) return "processed_payment";
-    if (actionLower.includes("paid payment") || actionLower.includes("paid_payment") || actionLower === "paid" || actionLower.includes("payment paid")) return "paid_payment";
+    if (actionLower.includes("paid payment") || actionLower.includes("paid_payment") || actionLower === "paid" || actionLower.includes("payment paid") || actionLower.includes("cleared")) return "paid_payment";
     if (actionLower.includes("request closed") || actionLower.includes("request_closed")) return "request_closed";
     if (actionLower.includes("failure") || actionLower.includes("failed")) return "sage_failed";
     if (actionLower.includes("reposted")) return "sage_reposted";
