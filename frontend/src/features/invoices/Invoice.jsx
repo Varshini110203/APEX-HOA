@@ -163,6 +163,8 @@ const Invoice = () => {
         setIsPreviewLoading(true);
         setInvoiceSection(2);
         setViewInvoiceId(id);
+        setFileName(data.original_filename ?? "");
+        setInvoiceData(data);
 
         try {
             if (!entityMaster || !entityMaster.entity_id) {
@@ -181,8 +183,6 @@ const Invoice = () => {
         if (openPreviewTimerRef.current) clearTimeout(openPreviewTimerRef.current);
         openPreviewTimerRef.current = setTimeout(() => {
             try {
-                setFileName(data.original_filename ?? "");
-                setInvoiceData(data);
                 const status = (data.status || "").toLowerCase();
                 const role = (useAuthStore.getState().activeRole || useAuthStore.getState().user?.role || currentRole || '').toLowerCase();
                 const isHoaUserOrApprover = role.includes("hoa");

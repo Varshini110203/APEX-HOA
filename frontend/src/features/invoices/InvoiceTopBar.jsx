@@ -17,6 +17,7 @@ import { QUICK_VIEW_CONFIG, HOA_QUICK_VIEW_FIELD_KEYS } from "./Fields";
 import { getInvoiceHeuristics } from "../../utils/invoiceCalculations";
 import { getERPSystem } from "../../utils/envHelper";
 import AddAttachmentModal from "./components/AddAttachmentModal";
+import CustomDatePicker from "../../shared/components/CustomDatePicker";
 
 
 
@@ -133,6 +134,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
     const [actionLoading, setActionLoading] = useState(null);
     const [modal, setModal] = useState(null);
     const [comment, setComment] = useState("");
+    const [actionDate, setActionDate] = useState("");
     const [showDelegateModal, setShowDelegateModal] = useState(false);
     const [isAttachmentModalOpen, setIsAttachmentModalOpen] = useState(false);
     // Track workflow revision with a lightweight counter rather than JSON.stringify
@@ -466,7 +468,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
     };
 
     // ── Approver workflow actions ──────────────────────────────────────────
-    const executeAction = async (action, commentText = "") => {
+    const executeAction = async (action, commentText = "", selectedDate = "") => {
         if (editingEnabled) {
             try {
                 const saveResponse = await handleSave({}, vendor);
@@ -487,6 +489,12 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                 comment: commentText,
                 last_updated_at: activeInvoiceData?.updated_at
             };
+            if (action === "process-payment" && selectedDate) {
+                actionPayload.processed_date = selectedDate;
+            }
+            if (action === "mark-paid" && selectedDate) {
+                actionPayload.cleared_date = selectedDate;
+            }
             let result;
             switch (action) {
                 case "approve":
@@ -571,6 +579,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
             setActionLoading(null);
             setModal(null);
             setComment("");
+            setActionDate("");
         }
     };
 
@@ -580,6 +589,7 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
             return;
         }
         setComment("");
+        setActionDate("");
         setModal({ action });
     };
 
@@ -589,13 +599,22 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
             toast.error("A comment is required when rejecting an invoice.");
             return;
         }
-        executeAction(modal.action, comment.trim());
+        if (modal.action === "process-payment" && !actionDate) {
+            toast.error("Processed Date is required.");
+            return;
+        }
+        if (modal.action === "mark-paid" && !actionDate) {
+            toast.error("Cleared Date is required.");
+            return;
+        }
+        executeAction(modal.action, comment.trim(), actionDate);
     };
 
     const handleModalCancel = () => {
         if (actionLoading) return;
         setModal(null);
         setComment("");
+        setActionDate("");
     };
 
     const busy = (key) => actionLoading === key;
@@ -1002,13 +1021,13 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                 maskClosable={!actionLoading}
                 destroyOnHidden
                 styles={{
-                    content: { padding: 20 },
-                    header: { padding: "15px 20px" },
-                    footer: { padding: "10px 20px" },
+                    content: { padding: 0, borderRadius: "12px", overflow: "hidden" },
+                    header: { padding: "16px 24px 12px", margin: 0 },
+                    footer: { padding: "12px 24px 16px", margin: 0 },
                 }}
             >
                 {modal && (
-                    <div className="px-4 flex flex-col gap-3">
+                    <div className="px-6 py-3 flex flex-col gap-3">
                         {modal.action === "reject" && (
                             <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-600">
                                 This invoice will be marked as <strong>Rejected</strong>.
@@ -1023,14 +1042,38 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                             </div>
                         )}
                         {modal.action === "process-payment" && (
-                            <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
-                                This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Cleared.
-                            </div>
+                            <>
+                                <div className="rounded-lg bg-blue-50 border border-blue-200 px-4 py-3 text-sm text-blue-700">
+                                    This invoice will be marked as <strong>Processed Payment</strong> and a notification email will be sent to the AP User to attach proof and mark as Cleared.
+                                </div>
+                                <CustomDatePicker
+                                    label="Processed Date"
+                                    required
+                                    value={actionDate}
+                                    onChange={(_date, dateString) => setActionDate(dateString)}
+                                    placeholder="Select Processed Date"
+                                    className="w-full"
+                                    classNames={{ popup: { root: "compact-datepicker-popup" } }}
+                                    styles={{ popup: { root: { zIndex: 2000 } } }}
+                                />
+                            </>
                         )}
                         {modal.action === "mark-paid" && (
-                            <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-700">
-                                This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Cleared Payment Invoices</strong> for HOA User closure.
-                            </div>
+                            <>
+                                <div className="rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-700">
+                                    This invoice will be marked as <strong>Cleared</strong> and moved to <strong>Cleared Payment Invoices</strong> for HOA User closure.
+                                </div>
+                                <CustomDatePicker
+                                    label="Cleared Date"
+                                    required
+                                    value={actionDate}
+                                    onChange={(_date, dateString) => setActionDate(dateString)}
+                                    placeholder="Select Cleared Date"
+                                    className="w-full"
+                                    classNames={{ popup: { root: "compact-datepicker-popup" } }}
+                                    styles={{ popup: { root: { zIndex: 2000 } } }}
+                                />
+                            </>
                         )}
                         {modal.action === "close-request" && (
                             <div className="rounded-lg bg-teal-50 border border-teal-200 px-4 py-3 text-sm text-teal-700">

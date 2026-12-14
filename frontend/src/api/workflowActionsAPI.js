@@ -102,7 +102,7 @@ const workflowActionsAPI = {
 
     /**
      * POST /workflow/action/process-payment/{invoiceId}
-     * Body: { comment?: string }
+     * Body: { comment?: string, processed_date: string, last_updated_at?: string }
      *
      * AP User only. Changes status from sage_posted to processed_payment.
      */
@@ -111,7 +111,7 @@ const workflowActionsAPI = {
 
     /**
      * POST /workflow/action/mark-paid/{invoiceId}
-     * Body: { comment?: string }
+     * Body: { comment?: string, cleared_date: string, last_updated_at?: string }
      *
      * AP User only. Changes status from processed_payment to paid.
      */

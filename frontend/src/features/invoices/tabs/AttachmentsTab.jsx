@@ -167,7 +167,12 @@ const AttachmentsTab = () => {
 
     const canModify = canAddAttachment;
 
-    const rawAttachments = activeInvoiceData?.attachments;
+    const isMatchingInvoice = Boolean(
+        viewInvoiceId &&
+        activeInvoiceData?.id &&
+        Number(activeInvoiceData.id) === Number(viewInvoiceId)
+    );
+    const rawAttachments = isMatchingInvoice ? activeInvoiceData?.attachments : null;
     const attachments = useMemo(() => {
         if (!rawAttachments) return [];
         if (Array.isArray(rawAttachments)) return rawAttachments;
@@ -186,25 +191,37 @@ const AttachmentsTab = () => {
     }, [rawAttachments]);
 
     useEffect(() => {
+        let isCancelled = false;
         const loadFreshData = async () => {
             if (viewInvoiceId) {
                 try {
                     setLoading(true);
                     const updated = await getInvoiceById(viewInvoiceId);
+                    if (isCancelled || Number(useInvoiceStore.getState().viewInvoiceId) !== Number(viewInvoiceId)) {
+                        return;
+                    }
                     const currentData = useInvoiceStore.getState().activeInvoiceData;
+                    const sameInvoice = Number(currentData?.id) === Number(viewInvoiceId);
                     setActiveInvoiceData({
                         ...updated,
-                        is_editing_enabled: currentData?.is_editing_enabled ?? updated?.is_editing_enabled,
-                        editing_enabled_by: currentData?.editing_enabled_by ?? updated?.editing_enabled_by,
+                        is_editing_enabled: (sameInvoice ? currentData?.is_editing_enabled : undefined) ?? updated?.is_editing_enabled,
+                        editing_enabled_by: (sameInvoice ? currentData?.editing_enabled_by : undefined) ?? updated?.editing_enabled_by,
                     });
                 } catch (err) {
-                    console.error("Failed to load invoice attachments:", err);
+                    if (!isCancelled) {
+                        console.error("Failed to load invoice attachments:", err);
+                    }
                 } finally {
-                    setLoading(false);
+                    if (!isCancelled) {
+                        setLoading(false);
+                    }
                 }
             }
         };
         loadFreshData();
+        return () => {
+            isCancelled = true;
+        };
     }, [viewInvoiceId, setActiveInvoiceData]);
 
     const handleView = async (attachment) => {

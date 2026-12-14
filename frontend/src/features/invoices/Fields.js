@@ -15,7 +15,9 @@ export const HOA_QUICK_VIEW_FIELD_KEYS = [
     "paymentReference",
     "expenseCategory",
     "loanNumber",
-    "memo"
+    "memo",
+    "processedDate",
+    "clearedDate"
 ];
 
 export const QUICK_VIEW_CONFIG = [
@@ -155,6 +157,20 @@ export const QUICK_VIEW_CONFIG = [
             },
             { key: "loanNumber", label: "Loan Number", type: "input", editable: true, required: true },
             { key: "memo", label: getERPSystem() === "Zoho" ? "Subject" : "Memo", type: "input", editable: true },
+            {
+                key: "processedDate",
+                label: "Processed Date",
+                type: "date",
+                editable: false,
+                visible: (f) => !!f?.processedDate,
+            },
+            {
+                key: "clearedDate",
+                label: "Cleared Date",
+                type: "date",
+                editable: false,
+                visible: (f) => !!f?.clearedDate,
+            },
         ],
     },
     // AllFields only sections ↓

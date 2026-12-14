@@ -253,6 +253,8 @@ export const useSaveInvoice = () => {
             payment_reference: f.paymentReference,
             expense_category: f.expenseCategory,
             loan_number: f.loanNumber,
+            processed_date: f.processedDate || null,
+            cleared_date: f.clearedDate || null,
             last_updated_at: activeInvoiceData.updated_at
         };
 

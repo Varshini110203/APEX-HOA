@@ -440,3 +440,9 @@
         font-size: 12px !important;
     }
 }
+
+/* Scrollable DatePicker popup for Processed / Cleared Date modals */
+.compact-datepicker-popup .ant-picker-panel-container {
+    max-height: 240px;
+    overflow-y: auto !important;
+}

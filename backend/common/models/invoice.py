@@ -64,6 +64,8 @@ class InvoiceBase(BaseModel):
     payment_reference: Optional[str] = None
     expense_category: Optional[str] = None
     loan_number: Optional[str] = None
+    processed_date: Optional[date] = None
+    cleared_date: Optional[date] = None
     last_modified_by: Optional[str] = None
     approver: Optional[str] = None
     attachments: Optional[Any] = None
@@ -99,6 +101,8 @@ class InvoiceUpdate(BaseModel):
     payment_reference: Optional[str] = None
     expense_category: Optional[str] = None
     loan_number: Optional[str] = None
+    processed_date: Optional[Any] = None
+    cleared_date: Optional[Any] = None
     last_updated_at: Optional[datetime] = None
     is_editing_enabled: Optional[bool] = None
     editing_enabled_by: Optional[str] = None

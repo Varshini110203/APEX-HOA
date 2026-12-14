@@ -142,6 +142,8 @@ def invoice_to_dict(invoice: Invoice, include_relationships: bool = True, minima
         "payment_reference": getattr(invoice, "payment_reference", None),
         "expense_category": getattr(invoice, "expense_category", None),
         "loan_number": getattr(invoice, "loan_number", None),
+        "processed_date": getattr(invoice, "processed_date", None),
+        "cleared_date": getattr(invoice, "cleared_date", None),
         "azure_vendor_name": invoice.azure_vendor_name,
         "line_grouping": invoice.line_grouping,
         "exchange_rate": float(invoice.exchange_rate) if invoice.exchange_rate else None,

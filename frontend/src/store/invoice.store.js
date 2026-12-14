@@ -126,6 +126,8 @@ export const useInvoiceStore = create((set, get) => ({
         paymentReference: "",
         expenseCategory: "",
         loanNumber: "",
+        processedDate: "",
+        clearedDate: "",
         vendorCode: "",
         paymentTerm: "",
     },
@@ -358,6 +360,8 @@ export const useInvoiceStore = create((set, get) => ({
             paymentReference: data.payment_reference ?? data.extracted_data?.invoice_details?.payment_reference?.value ?? "",
             expenseCategory: data.expense_category ?? data.extracted_data?.invoice_details?.expense_category?.value ?? "",
             loanNumber: data.loan_number ?? data.extracted_data?.invoice_details?.loan_number?.value ?? data.extracted_data?.additional_info?.loan_number?.value ?? "",
+            processedDate: data.processed_date ?? "",
+            clearedDate: data.cleared_date ?? "",
             costCenter: data.extracted_data?.invoice_details?.cost_center?.value ?? "",
 
             serviceStartDate: data.extracted_data?.service_period?.start_date?.value ?? "",

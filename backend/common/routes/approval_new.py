@@ -17,7 +17,7 @@ from __future__ import annotations
 from fastapi import Body
 import json
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 from sqlalchemy import func, or_
 import httpx
@@ -96,6 +96,20 @@ class StepType:
 class ActionRequest(BaseModel):
     comment: Optional[str] = None
     last_updated_at: Optional[datetime] = None
+    processed_date: Optional[str] = None
+    cleared_date: Optional[str] = None
+
+
+def _parse_action_date(value: Optional[str]) -> Optional[date]:
+    if not value or not str(value).strip():
+        return None
+    raw = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%m-%d-%Y", "%m/%d/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(raw, fmt).date()
+        except ValueError:
+            continue
+    return None
 
 
 class EnableEditingRequest(BaseModel):
@@ -3201,7 +3215,12 @@ async def process_payment(
     comment = payload.comment or "Payment Processed"
     actor_name = current_user.username or (email.split("@")[0] if "@" in email else email)
 
-    # Update invoice status
+    parsed_processed_date = _parse_action_date(payload.processed_date)
+    if not parsed_processed_date:
+        raise HTTPException(400, "Processed date is required and must be a valid date.")
+
+    # Update invoice status and processed date
+    invoice.processed_date = parsed_processed_date
     _update_invoice_status(db, invoice, InvoiceStatus.PROCESSED_PAYMENT)
 
     # Complete AP User Queue step
@@ -3257,7 +3276,7 @@ async def process_payment(
         action=AuditAction.PROCESSED_PAYMENT.value,
         user=actor_name,
         entity=entity,
-        details={"comment": comment}
+        details={"comment": comment, "processed_date": parsed_processed_date.isoformat()}
     )
 
     # Add to status history
@@ -3328,7 +3347,12 @@ async def mark_paid(
     comment = payload.comment or "Paid Payment"
     actor_name = current_user.username or (email.split("@")[0] if "@" in email else email)
 
-    # Update invoice status
+    parsed_cleared_date = _parse_action_date(payload.cleared_date)
+    if not parsed_cleared_date:
+        raise HTTPException(400, "Cleared date is required and must be a valid date.")
+
+    # Update invoice status and cleared date
+    invoice.cleared_date = parsed_cleared_date
     _update_invoice_status(db, invoice, InvoiceStatus.PAID)
 
     # Complete AP User Paid step
@@ -3385,7 +3409,7 @@ async def mark_paid(
         action=AuditAction.PAID_PAYMENT.value,
         user=actor_name,
         entity=entity,
-        details={"comment": comment}
+        details={"comment": comment, "cleared_date": parsed_cleared_date.isoformat()}
     )
 
     # Add to status history
