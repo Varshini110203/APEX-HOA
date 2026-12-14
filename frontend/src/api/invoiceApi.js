@@ -190,3 +190,8 @@ export const getInvoiceAttachmentFile = (invoiceId, blobName) =>
         responseType: 'blob'
     }).then(res => res.data);
 
+export const downloadAllInvoiceAttachments = (invoiceId) =>
+    API.get(`/invoices/${invoiceId}/attachments/download-all`, {
+        responseType: 'blob'
+    }).then(res => res.data);
+

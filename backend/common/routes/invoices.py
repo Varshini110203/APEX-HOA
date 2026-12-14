@@ -5197,6 +5197,113 @@ async def get_attachment_link(
         raise HTTPException(status_code=500, detail=f"Failed to generate SAS token: {str(e)}")
 
 
+def _load_attachment_bytes(matching_att: dict) -> tuple[str, Optional[bytes]]:
+    """Load raw bytes for a single invoice attachment from local disk, Azure Blob, or fallback folders."""
+    blob_name = matching_att.get("blob_name") or ""
+    filename = matching_att.get("filename") or os.path.basename(blob_name) or "attachment"
+
+    # 1. Try local file path if present
+    file_path = matching_att.get("file_path")
+    if file_path:
+        check_path = file_path if os.path.isabs(file_path) else os.path.join(os.getcwd(), file_path)
+        if os.path.exists(check_path):
+            with open(check_path, "rb") as f:
+                return filename, f.read()
+
+    # 2. Try streaming from Azure Blob Storage
+    if blob_name:
+        try:
+            from common.services.azure_blob import container_client
+            blob_client = container_client.get_blob_client(blob_name)
+            if blob_client.exists():
+                return filename, blob_client.download_blob().readall()
+        except Exception as e:
+            logger.error(f"Failed to stream attachment blob {blob_name} from Azure: {e}")
+
+    # 3. Fallback: search in folder paths
+    found_path = find_file_in_any_folder(filename)
+    if found_path and os.path.exists(found_path):
+        with open(found_path, "rb") as f:
+            return filename, f.read()
+
+    return filename, None
+
+
+@router.get("/{invoice_id}/attachments/download-all")
+async def download_all_attachments(
+    invoice_id: int,
+    current_user: UserResponse = Depends(get_current_user),
+    entity: str = Depends(get_current_entity),
+    db: Session = Depends(get_db)
+):
+    import io
+    import json as _json
+    import re
+    import zipfile
+    from fastapi import Response
+
+    invoice = invoice_repo.get(db, invoice_id)
+    if not invoice or invoice.entity != entity:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    current_attachments = []
+    if invoice.attachments:
+        try:
+            current_attachments = _json.loads(invoice.attachments) if isinstance(invoice.attachments, str) else (invoice.attachments or [])
+        except Exception:
+            current_attachments = []
+
+    if not current_attachments:
+        raise HTTPException(status_code=404, detail="No attachments found for this invoice")
+
+    zip_buffer = io.BytesIO()
+    used_names: dict[str, int] = {}
+    added_count = 0
+
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for att in current_attachments:
+            if not isinstance(att, dict):
+                continue
+            filename, file_bytes = _load_attachment_bytes(att)
+            if file_bytes is None:
+                continue
+
+            # Deduplicate filenames inside the zip archive
+            base, ext = os.path.splitext(filename)
+            candidate = filename
+            if candidate.lower() in used_names:
+                used_names[candidate.lower()] += 1
+                candidate = f"{base} ({used_names[candidate.lower()] - 1}){ext}"
+            else:
+                used_names[candidate.lower()] = 1
+
+            zf.writestr(candidate, file_bytes)
+            added_count += 1
+
+    if added_count == 0:
+        raise HTTPException(status_code=404, detail="Attachment files not found")
+
+    req_no = getattr(invoice, "request_id", None)
+    if not req_no and invoice.extracted_data:
+        try:
+            ext_data = _json.loads(invoice.extracted_data) if isinstance(invoice.extracted_data, str) else invoice.extracted_data
+            if isinstance(ext_data, dict):
+                req_no = ext_data.get("invoice_details", {}).get("request_id", {}).get("value")
+        except Exception:
+            pass
+
+    safe_req_no = re.sub(r'[\\/:*?"<>|]+', "_", str(req_no or f"invoice_{invoice_id}")).strip() or f"invoice_{invoice_id}"
+    zip_filename = f"{safe_req_no}_attachment.zip"
+
+    return Response(
+        content=zip_buffer.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{zip_filename}"'
+        }
+    )
+
+
 @router.get("/{invoice_id}/attachments/file")
 async def get_attachment_file(
     invoice_id: int,

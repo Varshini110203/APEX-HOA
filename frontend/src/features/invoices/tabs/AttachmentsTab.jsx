@@ -8,6 +8,7 @@ import {
     deleteInvoiceAttachment,
     getInvoiceAttachmentLink,
     getInvoiceAttachmentFile,
+    downloadAllInvoiceAttachments,
     getInvoiceById
 } from "../../../api/invoiceApi";
 import CustomButton from "../../../shared/components/CustomButton";
@@ -36,6 +37,7 @@ const AttachmentsTab = () => {
     const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
     const [itemToDelete, setItemToDelete] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [downloadingAll, setDownloadingAll] = useState(false);
 
     // Attachment Preview Modal State
     const [previewAttachment, setPreviewAttachment] = useState(null);
@@ -309,6 +311,40 @@ const AttachmentsTab = () => {
         }
     };
 
+    const handleDownloadAll = async () => {
+        if (!viewInvoiceId || attachments.length === 0 || downloadingAll) return;
+        setDownloadingAll(true);
+        const hideLoading = message.loading("Preparing attachments zip...", 0);
+        try {
+            const blob = await downloadAllInvoiceAttachments(viewInvoiceId);
+            if (!blob || blob.size === 0) {
+                throw new Error("Empty zip response");
+            }
+            const rawReqNo =
+                activeInvoiceData?.request_id ||
+                activeInvoiceData?.requestNo ||
+                activeInvoiceData?.requestId ||
+                activeInvoiceData?.extracted_data?.invoice_details?.request_id?.value ||
+                `invoice_${viewInvoiceId}`;
+            const safeReqNo = String(rawReqNo).replace(/[\\/:*?"<>|]+/g, "_").trim() || `invoice_${viewInvoiceId}`;
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `${safeReqNo}_attachment.zip`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            message.success("Attachments zip downloaded.");
+        } catch (err) {
+            console.error("Error downloading all attachments:", err);
+            message.error(err?.response?.data?.detail || "Failed to download all attachments.");
+        } finally {
+            hideLoading();
+            setDownloadingAll(false);
+        }
+    };
+
     const handleDelete = (attachment) => {
         setItemToDelete(attachment);
     };
@@ -452,28 +488,47 @@ const AttachmentsTab = () => {
                         Attachments ({attachments.length})
                     </span>
                 </div>
-                {showAddButton && !isAdmin && !isArUser && (
-                    <button
-                        onClick={() => {
-                            if (canAddAttachment) setIsUploadModalOpen(true);
-                        }}
-                        disabled={!canAddAttachment}
-                        className={`px-4 h-9 flex items-center justify-center text-[13px] font-semibold rounded-lg transition-all border-0 ${
-                            canAddAttachment
-                                ? "text-white bg-[#22B4E6] hover:opacity-90 cursor-pointer shadow-sm"
-                                : "text-gray-400 bg-gray-200 cursor-not-allowed opacity-60"
-                        }`}
-                        title={
-                            !canAddAttachment && (isHoaApprover || isApApprover || isApproverRole)
-                                ? "Click 'Enable Editing' in the top bar to add attachments"
-                                : !canAddAttachment
-                                ? "You do not have permission to add attachments"
-                                : "Add Attachment"
-                        }
-                    >
-                        Add Attachment
-                    </button>
-                )}
+                <div className="flex items-center gap-2">
+                    {attachments.length > 0 && (
+                        <CustomButton
+                            onClick={handleDownloadAll}
+                            disabled={downloadingAll}
+                            variant="outline"
+                            height="h-[34px]"
+                            className="!w-auto px-4 gap-2"
+                            title="Download all attachments as ZIP"
+                        >
+                            {downloadingAll ? (
+                                <div className="w-4 h-4 border-2 border-[#24A1DD]/30 border-t-[#24A1DD] rounded-full animate-spin"></div>
+                            ) : (
+                                <Download size={16} />
+                            )}
+                            <span>{downloadingAll ? "Downloading..." : "Download All"}</span>
+                        </CustomButton>
+                    )}
+                    {showAddButton && !isAdmin && !isArUser && (
+                        <button
+                            onClick={() => {
+                                if (canAddAttachment) setIsUploadModalOpen(true);
+                            }}
+                            disabled={!canAddAttachment}
+                            className={`px-4 h-9 flex items-center justify-center text-[13px] font-semibold rounded-lg transition-all border-0 ${
+                                canAddAttachment
+                                    ? "text-white bg-[#22B4E6] hover:opacity-90 cursor-pointer shadow-sm"
+                                    : "text-gray-400 bg-gray-200 cursor-not-allowed opacity-60"
+                            }`}
+                            title={
+                                !canAddAttachment && (isHoaApprover || isApApprover || isApproverRole)
+                                    ? "Click 'Enable Editing' in the top bar to add attachments"
+                                    : !canAddAttachment
+                                    ? "You do not have permission to add attachments"
+                                    : "Add Attachment"
+                            }
+                        >
+                            Add Attachment
+                        </button>
+                    )}
+                </div>
             </div>
 
             <div className="flex-1 overflow-auto bg-white rounded-xl border border-gray-100 shadow-sm">
