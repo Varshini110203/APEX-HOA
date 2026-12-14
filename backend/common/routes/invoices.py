@@ -3905,6 +3905,7 @@ async def update_invoice(
         "amount_due", "invoice_date", "due_date", "posting_date",
         "payment_terms", "payment_method", "any_fee_applicable", "fee_amount",
         "expense_type", "payment_reference", "expense_category", "loan_number",
+        "processed_date", "cleared_date",
         "is_editing_enabled", "editing_enabled_by"
     ]
     
@@ -3917,7 +3918,7 @@ async def update_invoice(
         if field in update_data:
             update_data[field] = remove_currency_format(update_data[field])
             
-    for field in ["invoice_date", "due_date", "posting_date"]:
+    for field in ["invoice_date", "due_date", "posting_date", "processed_date", "cleared_date"]:
         if field in update_data:
             update_data[field] = parse_date_safely(update_data[field])
 

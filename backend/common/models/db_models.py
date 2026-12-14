@@ -157,6 +157,8 @@ class Invoice(Base):
     payment_reference = Column(String(255), nullable=True)
     expense_category = Column(String(100), nullable=True)
     loan_number = Column(String(100), nullable=True)
+    processed_date = Column(Date, nullable=True)
+    cleared_date = Column(Date, nullable=True)
 
     # JSON fields (stored as NVARCHAR(MAX))
     extracted_data = Column(Text, nullable=True)  # JSON

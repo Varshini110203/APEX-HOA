@@ -172,6 +172,8 @@ def create_tables(engine_obj, base_obj):
             _add_column_if_not_exists(conn, "invoices", "payment_reference", "NVARCHAR(255) NULL")
             _add_column_if_not_exists(conn, "invoices", "expense_category", "NVARCHAR(100) NULL")
             _add_column_if_not_exists(conn, "invoices", "loan_number", "NVARCHAR(100) NULL")
+            _add_column_if_not_exists(conn, "invoices", "processed_date", "DATE NULL")
+            _add_column_if_not_exists(conn, "invoices", "cleared_date", "DATE NULL")
             _widen_status_column_if_needed(conn)
             _ensure_request_id_unique_index(conn)
 

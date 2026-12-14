@@ -50,6 +50,8 @@ const ACCESSOR_TO_DB_FIELD = {
     expense_type: "expense_type",
     payment_reference: "payment_reference",
     expense_category: "expense_category",
+    processed_date: "processed_date",
+    cleared_date: "cleared_date",
     uploaded_by: "uploaded_by",
     status: "status",
     next_approver: "next_approver",
@@ -57,6 +59,12 @@ const ACCESSOR_TO_DB_FIELD = {
     action_time: "updated_at",
     entity: "entity",
     uploaded_at: "uploaded_at",
+};
+
+const formatDateOnly = (val) => {
+    if (!val) return "-";
+    const d = dayjs(val);
+    return d.isValid() ? d.format("MM/DD/YYYY") : String(val);
 };
 
 const DashboardPage = React.memo(() => {
@@ -312,6 +320,14 @@ const DashboardPage = React.memo(() => {
             accessor: (row) => row.expense_category || row.expenseCategory || "-" 
         },
         { 
+            header: "Processed Date", 
+            accessor: (row) => formatDateOnly(row.processed_date || row.processedDate)
+        },
+        { 
+            header: "Cleared Date", 
+            accessor: (row) => formatDateOnly(row.cleared_date || row.clearedDate)
+        },
+        { 
             header: "Uploaded By", 
             accessor: (row) => row.uploaded_by || "-" 
         },
@@ -484,6 +500,22 @@ const DashboardPage = React.memo(() => {
                 sortable: true,
                 filterable: true,
                 render: (val, row) => val || row?.expenseCategory || "-",
+            },
+            {
+                header: "Processed Date",
+                accessor: "processed_date",
+                sortable: true,
+                filterable: true,
+                filterType: 'date',
+                render: (val, row) => formatDateOnly(val || row?.processedDate),
+            },
+            {
+                header: "Cleared Date",
+                accessor: "cleared_date",
+                sortable: true,
+                filterable: true,
+                filterType: 'date',
+                render: (val, row) => formatDateOnly(val || row?.clearedDate),
             },
             {
                 header: "Uploaded By",
