@@ -179,7 +179,7 @@ const FieldRenderer = memo(({ field, storeValue, onCommit, vendorOptions, filter
                     options = currencyOptions;
                     loading = currencyLoading;
                     onDropdownVisibleChange = (open) => {
-                        if (open && options.length === 0 && !loading) {
+                        if (open && options.length <= 1 && !loading) {
                             fetchCurrencyOptions();
                         }
                     };
@@ -349,7 +349,7 @@ LineItemCell.displayName = "LineItemCell";
 // ─────────────────────────────────────────────────────────────────────────────
 const QuickViewTab = ({ isAllFields = false, showOnlyHeader = false }) => {
     const fileInputRef = useRef(null);
-    const [currencyOptions, setCurrencyOptions] = useState([]);
+    const [currencyOptions, setCurrencyOptions] = useState([{ label: "USD", value: "USD" }]);
     const [currencyLoading, setCurrencyLoading] = useState(false);
     const [tdsOptions, setTdsOptions] = useState([]);
     const [tdsLoading, setTdsLoading] = useState(false);
@@ -1179,6 +1179,8 @@ const QuickViewTab = ({ isAllFields = false, showOnlyHeader = false }) => {
                                                                     ? totalAmountPayable
                                                                     : (field.key === "requestNo" || field.key === "requestId")
                                                                         ? (quickViewFormData?.requestNo || quickViewFormData?.requestId || activeInvoiceData?.request_id || "")
+                                                                        : field.key === "invoiceCurrency"
+                                                                        ? (quickViewFormData?.[field.key] || "USD")
                                                                         : (quickViewFormData?.[field.key] ?? "")
                                                             }
                                                             currencyOptions={currencyOptions}

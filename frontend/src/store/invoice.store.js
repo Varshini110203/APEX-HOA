@@ -75,7 +75,7 @@ export const useInvoiceStore = create((set, get) => ({
         invoiceDate: "",
         dueDate: "",
         paymentTerms: "",
-        invoiceCurrency: "",
+        invoiceCurrency: "USD",
         exchangeRate: "",
         totalAmount: "",
         totalPayable: "",
@@ -338,7 +338,7 @@ export const useInvoiceStore = create((set, get) => ({
             dueDate: data.extracted_data?.invoice_details?.due_date?.value ?? "",
             postingDate: data.posting_date ?? "",
             paymentTerms: data.extracted_data?.invoice_details?.payment_terms?.value ?? "",
-            invoiceCurrency: data.extracted_data?.invoice_details?.currency?.value ?? "",
+            invoiceCurrency: data.extracted_data?.invoice_details?.currency?.value || "USD",
             exchangeRate: data.exchange_rate ?? "",
 
             totalAmount: data.extracted_data?.amounts?.total_invoice_amount?.value ?? "",
