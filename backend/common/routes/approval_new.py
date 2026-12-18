@@ -19,7 +19,7 @@ import json
 import logging
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from pydantic import BaseModel
