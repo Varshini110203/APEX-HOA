@@ -76,8 +76,8 @@ const AttachmentsTab = () => {
         if (activeInvoiceData?.is_archived) return false;
         if (["deleted"].includes(status)) return false;
 
-        // Never show Add Attachment button to Admin and AR User at any stage
-        if (isAdmin || isArUser) return false;
+        // Never show Add Attachment button to Admin, AR User, and HOA Approver at any stage
+        if (isAdmin || isArUser || isHoaApprover) return false;
 
         // If HOA User's step is over, do not show the button
         if (isHoaUser) {
@@ -87,11 +87,6 @@ const AttachmentsTab = () => {
         // If AP User's step is over, do not show the button
         if (isApUser) {
             return isApUserStepActive;
-        }
-
-        // For HOA Approver: show only during their step
-        if (isHoaApprover) {
-            return isHoaApproverStepActive;
         }
 
         // For AP Approver: show only during their step
@@ -131,12 +126,12 @@ const AttachmentsTab = () => {
     const canAddAttachment = useMemo(() => {
         if (!showAddButton) return false;
 
-        // Never allow Admin and AR User to add attachments at any stage
-        if (isAdmin || isArUser) return false;
+        // Never allow Admin, AR User, and HOA Approver to add attachments at any stage
+        if (isAdmin || isArUser || isHoaApprover) return false;
 
-        // HOA Approver and AP Approver:
+        // AP Approver:
         // Enabled ONLY if they click the "Enable Editing" button
-        if (isHoaApprover || isApApprover || isApproverRole) {
+        if (isApApprover || isApproverRole) {
             return isEditingEnabled;
         }
 

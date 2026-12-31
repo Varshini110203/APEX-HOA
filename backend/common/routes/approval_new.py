@@ -1311,7 +1311,7 @@ async def get_ui_status_from_frontend(
             can_approve=is_hoa_approver,
             can_reject=is_hoa_approver,
             can_rework=is_hoa_approver,
-            can_enable_editing=is_hoa_approver,
+            can_enable_editing=False,
             can_repost_sage=False,
             is_posting_approver=False,
             is_threshold_approver=False,
@@ -2827,7 +2827,6 @@ async def enable_editing(
     )
     if current_status not in (
         InvoiceStatus.WAITING_APPROVAL,
-        InvoiceStatus.WAITING_HOA_APPROVAL,
         InvoiceStatus.WAITING_AP_APPROVAL,
         InvoiceStatus.REWORKED,
         InvoiceStatus.SAGE_POST_FAILED
@@ -2838,7 +2837,6 @@ async def enable_editing(
     finance_users = _get_finance_users(db, entity)
     email = current_user.email.lower()
     user_roles = [r.strip().lower() for r in (current_user.role or "").split(",")]
-    is_hoa_approver = "hoa approver" in user_roles or any("hoa" in r and "approver" in r for r in user_roles)
     is_ap_approver = "ap approver" in user_roles or any("ap" in r and "approver" in r for r in user_roles)
 
     delegated_finance = False
@@ -2871,7 +2869,6 @@ async def enable_editing(
         or delegated_finance
         or is_post_approver
         or delegated_post
-        or is_hoa_approver
         or is_ap_approver
     )
 

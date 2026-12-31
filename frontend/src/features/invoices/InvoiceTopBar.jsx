@@ -861,29 +861,6 @@ const InvoiceTopBar = ({ invoice = {}, isPdfVisible, onTogglePdf }) => {
                             {/* ── HOA Approver buttons: ONLY at waiting_hoa_approval ───────── */}
                             {isHoaApprover && currentStatus === "waiting_hoa_approval" && (
                                 <>
-                                    {!editingEnabled && (
-                                        <button
-                                            onClick={handleEnableEditing}
-                                            disabled={!canAction("can_enable_editing")}
-                                            className={getBtnClass("blue", canAction("can_enable_editing"))}
-                                        >
-                                            Enable Editing
-                                        </button>
-                                    )}
-
-                                    {editingEnabled && (
-                                        <div className="w-[130px]">
-                                            <CustomButton
-                                                variant="primary"
-                                                height="h-[34px]"
-                                                disabled={!!actionLoading}
-                                                onClick={handleSaveInvoice}
-                                            >
-                                                {busy("saving") ? "Saving..." : "Save"}
-                                            </CustomButton>
-                                        </div>
-                                    )}
-
                                     <button
                                         onClick={() => openModal("rework")}
                                         disabled={!canAction("can_rework")}
