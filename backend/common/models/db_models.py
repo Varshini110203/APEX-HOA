@@ -151,12 +151,15 @@ class Invoice(Base):
     # HOA / AP specific fields
     payment_terms = Column(String(100), nullable=True)
     payment_method = Column(String(50), nullable=True)
-    any_fee_applicable = Column(String(100), nullable=True)
+    any_fee_applicable = Column(String(255), nullable=True)
     fee_amount = Column(DECIMAL(18, 2), nullable=True)
     expense_type = Column(String(100), nullable=True)
     payment_reference = Column(String(255), nullable=True)
     expense_category = Column(String(100), nullable=True)
     loan_number = Column(String(100), nullable=True)
+    print_check_as = Column(String(255), nullable=True)
+    hoa_type = Column(String(255), nullable=True)
+    mailing_address = Column(String(500), nullable=True)
     processed_date = Column(Date, nullable=True)
     cleared_date = Column(Date, nullable=True)
 

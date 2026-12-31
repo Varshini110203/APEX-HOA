@@ -16,6 +16,9 @@ export const HOA_QUICK_VIEW_FIELD_KEYS = [
     "expenseCategory",
     "loanNumber",
     "memo",
+    "printCheckAs",
+    "hoaType",
+    "mailingAddress",
     "processedDate",
     "clearedDate"
 ];
@@ -157,6 +160,19 @@ export const QUICK_VIEW_CONFIG = [
             },
             { key: "loanNumber", label: "Loan Number", type: "input", editable: true, required: true },
             { key: "memo", label: getERPSystem() === "Zoho" ? "Subject" : "Memo", type: "input", editable: true },
+            { key: "printCheckAs", label: "Print Check As", type: "input", editable: true, required: true },
+            {
+                key: "hoaType",
+                label: "HOA Type",
+                type: "dropdown",
+                editable: true,
+                required: true,
+                options: [
+                    { label: "BC Fee", value: "BC Fee" },
+                    { label: "Maintenance Fee", value: "Maintenance Fee" }
+                ]
+            },
+            { key: "mailingAddress", label: "Mailing Address", type: "input", editable: true, required: true },
             {
                 key: "processedDate",
                 label: "Processed Date",

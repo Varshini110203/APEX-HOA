@@ -186,6 +186,9 @@ export const useSaveInvoice = () => {
                 payment_reference: { ...activeInvoiceData.extracted_data?.invoice_details?.payment_reference, value: f.paymentReference },
                 expense_category: { ...activeInvoiceData.extracted_data?.invoice_details?.expense_category, value: f.expenseCategory },
                 loan_number: { ...activeInvoiceData.extracted_data?.invoice_details?.loan_number, value: f.loanNumber },
+                print_check_as: { ...activeInvoiceData.extracted_data?.invoice_details?.print_check_as, value: f.printCheckAs },
+                hoa_type: { ...activeInvoiceData.extracted_data?.invoice_details?.hoa_type, value: f.hoaType },
+                mailing_address: { ...activeInvoiceData.extracted_data?.invoice_details?.mailing_address, value: f.mailingAddress },
             },
 
             service_period: {
@@ -253,6 +256,9 @@ export const useSaveInvoice = () => {
             payment_reference: f.paymentReference,
             expense_category: f.expenseCategory,
             loan_number: f.loanNumber,
+            print_check_as: f.printCheckAs,
+            hoa_type: f.hoaType,
+            mailing_address: f.mailingAddress,
             processed_date: f.processedDate || null,
             cleared_date: f.clearedDate || null,
             last_updated_at: activeInvoiceData.updated_at

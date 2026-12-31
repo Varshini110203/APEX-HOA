@@ -729,8 +729,14 @@ async def upload_invoices(
             new_invoice.expense_category = str(ec_val)[:100] if ec_val else None
             ln_val = invoice_details.get("loan_number", {}).get("value")
             new_invoice.loan_number = str(ln_val)[:100] if ln_val else None
+            pca_val = invoice_details.get("print_check_as", {}).get("value")
+            new_invoice.print_check_as = str(pca_val)[:255] if pca_val else None
+            ht_val = invoice_details.get("hoa_type", {}).get("value")
+            new_invoice.hoa_type = str(ht_val)[:255] if ht_val else None
+            ma_val = invoice_details.get("mailing_address", {}).get("value")
+            new_invoice.mailing_address = str(ma_val)[:500] if ma_val else None
             afa_val = invoice_details.get("any_fee_applicable", {}).get("value")
-            new_invoice.any_fee_applicable = str(afa_val)[:100] if afa_val else None
+            new_invoice.any_fee_applicable = str(afa_val)[:255] if afa_val else None
             fee_val = amounts.get("fee_amount", {}).get("value")
             if fee_val is not None:
                 new_invoice.fee_amount = remove_currency_format(fee_val)
@@ -3778,7 +3784,8 @@ async def update_invoice(
         if "payment_method" not in update_data or not update_data["payment_method"]:
             update_data["payment_method"] = inv_details.get("payment_method", {}).get("value")
         if "any_fee_applicable" not in update_data or not update_data["any_fee_applicable"]:
-            update_data["any_fee_applicable"] = inv_details.get("any_fee_applicable", {}).get("value")
+            afa_val = inv_details.get("any_fee_applicable", {}).get("value")
+            update_data["any_fee_applicable"] = str(afa_val)[:255] if afa_val else None
         if "fee_amount" not in update_data or update_data["fee_amount"] is None:
             update_data["fee_amount"] = amounts.get("fee_amount", {}).get("value")
         if "expense_type" not in update_data or not update_data["expense_type"]:
@@ -3789,6 +3796,12 @@ async def update_invoice(
             update_data["expense_category"] = inv_details.get("expense_category", {}).get("value")
         if "loan_number" not in update_data or not update_data["loan_number"]:
             update_data["loan_number"] = inv_details.get("loan_number", {}).get("value")
+        if "print_check_as" not in update_data or not update_data["print_check_as"]:
+            update_data["print_check_as"] = inv_details.get("print_check_as", {}).get("value")
+        if "hoa_type" not in update_data or not update_data["hoa_type"]:
+            update_data["hoa_type"] = inv_details.get("hoa_type", {}).get("value")
+        if "mailing_address" not in update_data or not update_data["mailing_address"]:
+            update_data["mailing_address"] = inv_details.get("mailing_address", {}).get("value")
 
         # Sanitize amounts in extracted_data as well
         if isinstance(extracted_data, dict) and "amounts" in extracted_data:
@@ -3905,6 +3918,7 @@ async def update_invoice(
         "amount_due", "invoice_date", "due_date", "posting_date",
         "payment_terms", "payment_method", "any_fee_applicable", "fee_amount",
         "expense_type", "payment_reference", "expense_category", "loan_number",
+        "print_check_as", "hoa_type", "mailing_address",
         "processed_date", "cleared_date",
         "is_editing_enabled", "editing_enabled_by"
     ]

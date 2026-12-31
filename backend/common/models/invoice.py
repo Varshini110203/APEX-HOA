@@ -64,6 +64,9 @@ class InvoiceBase(BaseModel):
     payment_reference: Optional[str] = None
     expense_category: Optional[str] = None
     loan_number: Optional[str] = None
+    print_check_as: Optional[str] = None
+    hoa_type: Optional[str] = None
+    mailing_address: Optional[str] = None
     processed_date: Optional[date] = None
     cleared_date: Optional[date] = None
     last_modified_by: Optional[str] = None
@@ -101,6 +104,9 @@ class InvoiceUpdate(BaseModel):
     payment_reference: Optional[str] = None
     expense_category: Optional[str] = None
     loan_number: Optional[str] = None
+    print_check_as: Optional[str] = None
+    hoa_type: Optional[str] = None
+    mailing_address: Optional[str] = None
     processed_date: Optional[Any] = None
     cleared_date: Optional[Any] = None
     last_updated_at: Optional[datetime] = None

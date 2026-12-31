@@ -92,6 +92,22 @@ def _ensure_request_id_unique_index(conn):
         print(f"Warning ensuring unique index on invoices.request_id: {e}")
 
 
+def _widen_column_if_needed(conn, table_name: str, column_name: str, min_length: int, column_def: str):
+    """Widen an existing string column if its max length is smaller than min_length."""
+    try:
+        res = conn.execute(text(
+            "SELECT CHARACTER_MAXIMUM_LENGTH "
+            "FROM INFORMATION_SCHEMA.COLUMNS "
+            "WHERE LOWER(TABLE_NAME) = :table_name AND LOWER(COLUMN_NAME) = :column_name"
+        ), {"table_name": table_name.lower(), "column_name": column_name.lower()}).fetchone()
+        if res and res[0] is not None and res[0] != -1 and res[0] < min_length:
+            print(f"Altering {table_name}.{column_name} from length {res[0]} to {column_def}...")
+            conn.execute(text(f"ALTER TABLE {table_name} ALTER COLUMN {column_name} {column_def}"))
+            print(f"SUCCESS: Widened {table_name}.{column_name} to {column_def}")
+    except Exception as e:
+        print(f"Warning widening {table_name}.{column_name}: {e}")
+
+
 def _widen_status_column_if_needed(conn):
     """Ensure invoices.status is at least VARCHAR(50) so new longer status values don't get truncated."""
     try:
@@ -166,12 +182,17 @@ def create_tables(engine_obj, base_obj):
             _add_column_if_not_exists(conn, "invoices", "vendor_code", "NVARCHAR(100) NULL")
             _add_column_if_not_exists(conn, "invoices", "payment_terms", "NVARCHAR(100) NULL")
             _add_column_if_not_exists(conn, "invoices", "payment_method", "NVARCHAR(50) NULL")
-            _add_column_if_not_exists(conn, "invoices", "any_fee_applicable", "NVARCHAR(100) NULL")
+            _add_column_if_not_exists(conn, "invoices", "any_fee_applicable", "NVARCHAR(255) NULL")
+            _widen_column_if_needed(conn, "invoices", "any_fee_applicable", 255, "NVARCHAR(255) NULL")
             _add_column_if_not_exists(conn, "invoices", "fee_amount", "DECIMAL(18, 2) NULL")
             _add_column_if_not_exists(conn, "invoices", "expense_type", "NVARCHAR(100) NULL")
             _add_column_if_not_exists(conn, "invoices", "payment_reference", "NVARCHAR(255) NULL")
             _add_column_if_not_exists(conn, "invoices", "expense_category", "NVARCHAR(100) NULL")
             _add_column_if_not_exists(conn, "invoices", "loan_number", "NVARCHAR(100) NULL")
+            _add_column_if_not_exists(conn, "invoices", "print_check_as", "NVARCHAR(255) NULL")
+            _add_column_if_not_exists(conn, "invoices", "hoa_type", "NVARCHAR(255) NULL")
+            _widen_column_if_needed(conn, "invoices", "hoa_type", 255, "NVARCHAR(255) NULL")
+            _add_column_if_not_exists(conn, "invoices", "mailing_address", "NVARCHAR(500) NULL")
             _add_column_if_not_exists(conn, "invoices", "processed_date", "DATE NULL")
             _add_column_if_not_exists(conn, "invoices", "cleared_date", "DATE NULL")
             _widen_status_column_if_needed(conn)
